@@ -59,17 +59,18 @@ Logo 下每个圆点是一张重置卡，鼠标移上去可看具体到期时间
 
 需要 Magpie 0.1.4946 或更高版本。
 
+在 Magpie 的插件页 → 发现（Discover）→ 非官方（Unofficial, on GitHub）里找到「剩余usage」安装，或运行：
+
 ```sh
-git clone https://github.com/gouwenct/magpie-usage.git
-magpie plugin add ./magpie-usage
+magpie plugin add github:gouwenct/magpie-usage
 ```
 
-在 Magpie 的插件页启用「剩余usage」，然后从侧栏打开。Magpie 会直接从这个目录加载插件，请把它放在本机磁盘的固定位置，不要移动或删除。
+启用后从侧栏打开。仓库有新提交时，Magpie 最迟一小时内会在插件页提示，点一下即可更新。
 
 服务只监听 `127.0.0.1:3497`。端口冲突时：
 
 ```sh
-magpie plugin options "<插件目录>" '{"port":3498}'
+magpie plugin options magpie-usage '{"port":3498}'
 ```
 
 ## 查看远程账号

@@ -1,18 +1,29 @@
 {
-  "name": "magpie-usage-left",
-  "version": "1.0.0",
+  "name": "magpie-usage",
+  "version": "1.0.1",
   "type": "module",
   "main": "./index.mjs",
   "license": "MIT",
+  "keywords": [
+    "magpie-plugin",
+    "magpie-page",
+    "quota",
+    "usage"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gouwenct/magpie-usage.git"
+  },
   "description": "Magpie 页面插件：把多台设备上的 AI 账号额度放到一条赛道上看，让额度在重置前花干净。",
   "scripts": {
     "test": "node --test"
   },
   "magpie": {
     "name": "剩余usage",
+    "icon": "https://raw.githubusercontent.com/gouwenct/magpie-usage/main/page/icon.svg",
     "summary": {
-      "zh": "所有供应商账号的剩余额度、重置时间、用量节奏与实时 token 速度，按重置周期分赛道。",
-      "en": "Every provider account's remaining quota, reset time, pace and live token speed, in lanes by reset period."
+      "zh": "把多台设备上的 AI 账号额度放到一条赛道上看，让额度在重置前花干净：剩余、重置时间、快慢节奏、重置卡。",
+      "en": "See every AI account's remaining quota across your machines on one track, and use it up before it resets."
     },
     "page": {
       "title": "Usage Left",
