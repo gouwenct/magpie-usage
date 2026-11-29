@@ -1,0 +1,84 @@
+{
+  "anthropic": {
+    "file": "claude-color.svg",
+    "color": "#D97757",
+    "colorDark": "#D97757",
+    "mono": false
+  },
+  "openai": {
+    "file": "openai.svg",
+    "color": "#1F1F1F",
+    "colorDark": "#E5E5E5",
+    "mono": true
+  },
+  "google": {
+    "file": "gemini-color.svg",
+    "color": "#4285F4",
+    "colorDark": "#4285F4",
+    "mono": false
+  },
+  "zhipu": {
+    "file": "zhipu-color.svg",
+    "color": "#4163DA",
+    "colorDark": "#4163DA",
+    "mono": false,
+    "darkPlate": true
+  },
+  "xai": {
+    "file": "xai.svg",
+    "color": "#313139",
+    "colorDark": "#DDDDE5",
+    "mono": true
+  },
+  "deepseek": {
+    "file": "deepseek-color.svg",
+    "color": "#4D6BFE",
+    "colorDark": "#4D6BFE",
+    "mono": false
+  },
+  "moonshot": {
+    "file": "kimi-color.svg",
+    "color": "#027AFF",
+    "colorDark": "#027AFF",
+    "mono": false,
+    "darkPlate": true
+  },
+  "qwen": {
+    "file": "qwen-color.svg",
+    "color": "#615CED",
+    "colorDark": "#615CED",
+    "mono": false,
+    "darkPlate": true
+  },
+  "minimax": {
+    "file": "minimax-color.svg",
+    "color": "#F23F63",
+    "colorDark": "#F23F63",
+    "mono": false
+  },
+  "github": {
+    "file": "githubcopilot.svg",
+    "color": "#33383D",
+    "colorDark": "#DDDFE2",
+    "mono": true
+  },
+  "aws": {
+    "file": "aws-color.svg",
+    "color": "#DA8B18",
+    "colorDark": "#DA8B18",
+    "mono": false,
+    "darkPlate": true
+  },
+  "cursor": {
+    "file": "cursor.svg",
+    "color": "#343438",
+    "colorDark": "#E2E2E7",
+    "mono": true
+  },
+  "magpie": {
+    "file": null,
+    "color": "#52776B",
+    "colorDark": "#80AC9B",
+    "mono": false
+  }
+}

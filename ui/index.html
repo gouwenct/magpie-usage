@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>剩余usage</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="frame">
+    <div class="titlebar">
+      <div class="titlegroup"><span class="app-icon" aria-hidden="true"></span><h1>剩余<span>usage</span></h1><div id="totals" class="totals">正在读取额度…</div></div>
+      <div class="actions">
+        <button id="top-speed" class="total-speed" data-action="speed" title="近 5 分钟 输入 + 输出 token 每分钟消耗，点击查看流量归属" aria-label="查看 token 消耗">—</button>
+        <button id="health" class="control health-button" data-action="health" title="数据源与调度" aria-label="数据源与调度"><span class="health-dot"></span><span>连接中</span></button>
+        <button id="refresh" class="control" data-action="refresh" title="刷新全部额度（R）"><span aria-hidden="true">↻</span><span>刷新</span></button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div id="filters" class="filtergroup" aria-label="赛道视图"></div>
+      <div class="preferences">
+        <button id="privacy" class="control quiet" data-action="privacy" aria-pressed="false">隐私打码</button>
+        <button class="control icon-button quiet" data-action="settings" aria-label="偏好设置" title="偏好设置">⚙</button>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="frame">
+  <div id="connection" class="banner error" hidden></div>
+  <section id="lanes" class="lanes" aria-label="额度赛道"><p class="empty">正在读取额度…</p></section>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<div id="popover" class="popover" hidden></div>
+<div id="card-tip" role="tooltip" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

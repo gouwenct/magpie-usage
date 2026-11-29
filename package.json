@@ -1,0 +1,53 @@
+{
+  "name": "magpie-usage-left",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./index.mjs",
+  "license": "MIT",
+  "description": "Magpie 页面插件：把多台设备上的 AI 账号额度放到一条赛道上看，让额度在重置前花干净。",
+  "scripts": {
+    "test": "node --test"
+  },
+  "magpie": {
+    "name": "剩余usage",
+    "summary": {
+      "zh": "所有供应商账号的剩余额度、重置时间、用量节奏与实时 token 速度，按重置周期分赛道。",
+      "en": "Every provider account's remaining quota, reset time, pace and live token speed, in lanes by reset period."
+    },
+    "page": {
+      "title": "Usage Left",
+      "titles": {
+        "zh": "剩余usage",
+        "zh-TW": "剩餘usage",
+        "en": "Usage Left"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg",
+      "keepAlive": true,
+      "service": {
+        "port": 3497,
+        "option": "port"
+      }
+    },
+    "options": {
+      "port": 3497
+    },
+    "permissions": []
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  },
+  "files": [
+    "index.mjs",
+    "serve.mjs",
+    "lib",
+    "page",
+    "ui",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "magpie": ">=0.1.4946"
+  }
+}

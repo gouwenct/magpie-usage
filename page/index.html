@@ -1,0 +1,19 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>剩余usage</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; min-height: 92vh; display: grid; place-items: center; background: var(--magpie-bg, Canvas); color: var(--magpie-fg, CanvasText); font: 14px system-ui; }
+main { text-align: center; padding: 24px; }
+h1 { font-size: 22px; }
+button { font: inherit; padding: 6px 14px; }
+</style>
+<script src="_magpie/bridge.js"></script>
+<script src="boot.js" defer></script>
+</head>
+<body><main><h1>剩余usage</h1><p id="message" role="status">正在连接本地服务…</p><button id="retry" hidden>重试</button></main></body>
+</html>
