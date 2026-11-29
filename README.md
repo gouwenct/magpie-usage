@@ -60,7 +60,7 @@ Logo 下每个圆点是一张重置卡，鼠标移上去可看具体到期时间
 需要 Magpie 0.1.4946 或更高版本。
 
 ```sh
-git clone https://github.com/gouwenct/magpie-usag.git magpie-usage
+git clone https://github.com/gouwenct/magpie-usage.git
 magpie plugin add ./magpie-usage
 ```
 
