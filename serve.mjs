@@ -10,7 +10,7 @@ try {
   } else {
     const handle = await startServer({ ...values, readOnly: values['read-only'] || process.env.USAGE_LEFT_READ_ONLY === '1',
       stateDir: process.env.USAGE_LEFT_STATE_DIR });
-    console.log('剩余usage ' + (handle.reused ? '复用 ' : '') + 'http://127.0.0.1:' + handle.port + '/');
+    console.log('剩余额度 ' + (handle.reused ? '复用 ' : '') + 'http://127.0.0.1:' + handle.port + '/');
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await handle.close(); });
   }
 } catch (error) {

@@ -4,7 +4,7 @@
 
 <p align="center">把多台设备上的 AI 账号额度放到一条赛道上看，<b>让额度在重置前花干净</b>。</p>
 
-<p align="center"><a href="https://github.com/yetone/magpie">Magpie</a> 页面插件「剩余usage」 · 零运行时依赖 · MIT</p>
+<p align="center"><a href="https://github.com/yetone/magpie">Magpie</a> 页面插件「剩余额度」 · 零运行时依赖 · MIT</p>
 
 ![单赛道总览](assets/overview.png)
 
@@ -59,7 +59,7 @@ Logo 下每个圆点是一张重置卡，鼠标移上去可看具体到期时间
 
 需要 Magpie 0.1.4946 或更高版本。
 
-在 Magpie 的插件页 → 发现（Discover）→ 非官方（Unofficial, on GitHub）里找到「剩余usage」安装，或运行：
+在 Magpie 的插件页 → 发现（Discover）→ 非官方（Unofficial, on GitHub）里找到「剩余额度·Usage Left」安装，或运行：
 
 ```sh
 magpie plugin add github:gouwenct/magpie-usage
