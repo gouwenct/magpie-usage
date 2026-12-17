@@ -1,8 +1,11 @@
 import { connect } from './transport.js';
 import { isUrgent } from './core/presentation.mjs';
 import { periodTitle, time } from './core/periods.mjs';
-import { accountLabel, cardsFor, cardSummary, clock, compact, escape as e, labelOf, loadLogos, mark, pct, spark, windowName } from './format.js';
-import { drawTrack, laneHTML, project, rowSpeed } from './lane.js';
+import { accountLabel, bothPct, cardsFor, cardSummary, clock, compact, dualPct, escape as e, labelOf, loadLogos, mark, publicAccount, spark, windowName } from './format.js';
+import { laneHTML } from './lane.js';
+import { drawTrack, project, trackWindow } from './track.js';
+import { morph } from './morph.js';
+import { createConfig, isLate } from './state.js';
 import { button, createPanels, data } from './panels.js';
 
 const $ = selector => document.querySelector(selector);
@@ -13,9 +16,11 @@ const popup = $('#popover');
 const cardTip = $('#card-tip');
 const dialog = $('#dialog');
 const lanes = $('#lanes');
-let config = { favoriteLanes: [], collapsed: {}, aliases: {}, subscripts: {}, hidden: [], view: 'auto', display: 'remaining' };
+const settings = createConfig({ favoriteLanes: [], collapsed: {}, aliases: {}, subscripts: {}, hidden: [], view: 'auto', display: 'remaining', showShort: true });
+let config = settings.value;
 let snapshot, skew = 0, prefs = {}, disconnected = false, manualRetry, localNext, toastTimer;
-let popupAnchor, popupHover, popupTimer, clusterTimer, refreshPending = false, pinned;
+let popupAnchor, popupHover, popupTimer, clusterTimer, refreshPending = false, renderSkipped = false, pinned;
+let hoverLink, focusLink, unlinkTimer;
 let onlyUrgent = false, hot = new Set();
 let configWrites = Promise.resolve();
 const open = new Set(), offOpen = new Set(), sort = new Map(), chartWindows = new Map();
@@ -50,14 +55,31 @@ function applyPrefs(value) {
 }
 applyPrefs({ theme: query.get('theme') || 'system', lang: query.get('lang') || 'zh-CN' });
 appearance.addEventListener('change', () => applyPrefs({}));
+// 跟「剩余 / 已用」「5H 赛道」有关的显示全由根元素属性决定，切换时不重建任何节点。
+function applyConfig() {
+  const exposed = !config.privacy;
+  config = settings.value;
+  root.dataset.display = config.display === 'used' ? 'used' : 'remaining';
+  root.dataset.short = config.showShort === false ? 'off' : 'on';
+  for (const node of document.querySelectorAll('[data-action=display]')) node.setAttribute('aria-pressed', String(node.dataset.value === root.dataset.display));
+  $('#short-toggle').setAttribute('aria-pressed', String(root.dataset.short === 'on'));
+  $('#privacy').setAttribute('aria-pressed', String(config.privacy === true));
+  // 另一个窗口开了打码时，已经打开的面板和浮层里还是明文，直接关掉。
+  if (exposed && config.privacy) { dialog.close(); hidePopup(); }
+}
+function acceptConfig(value) {
+  settings.receive(value);
+  applyConfig();
+}
 function updateClock(value) {
   const at = time(value.serverNow);
   if (Number.isFinite(at)) skew = at - Date.now();
 }
 function acceptSnapshot(value) {
+  if (isLate(snapshot, value)) return;
   snapshot = value;
   updateClock(value);
-  config = { ...config, ...value.prefs?.plugin };
+  acceptConfig(value.prefs?.plugin);
   const next = { ...value.prefs };
   if (query.has('theme') || !next.theme) delete next.theme;
   applyPrefs(next);
@@ -66,7 +88,7 @@ function acceptSnapshot(value) {
 const connection = connect({
   handlers: {
     snapshot: acceptSnapshot, ping: updateClock,
-    prefs: value => { applyPrefs(value); render(); },
+    prefs: value => { applyPrefs(value); acceptConfig(value.plugin); render(); },
     theme: value => {
       if (!value) return;
       applyPrefs({ theme: value.dark ? 'dark' : 'light', lang: value.lang || prefs.lang });
@@ -82,7 +104,14 @@ void connection.get('snapshot').then(value => {
   connection.observe(value);
   if (!snapshot) acceptSnapshot(value);
 }).catch(() => {});
-void connection.get('config').then(value => { config = { ...config, ...value }; render(true); }).catch(() => {});
+// 启动时别的窗口可能已经改过设置。完整配置还带有别名和编号，过期时需要重新读取。
+async function loadConfig() {
+  let values = await connection.get('config');
+  while (!settings.receive(values)) values = await connection.get('config');
+  applyConfig();
+  render(true);
+}
+configWrites = loadConfig().catch(() => {});
 void loadLogos().catch(() => {}).finally(() => render(true));
 
 function toast(message) {
@@ -97,8 +126,8 @@ function renderConnection() {
   const value = manualRetry ? '服务已重启，点此重新连接' : disconnected ? '本地服务连接中断，正在重试' :
     snapshot?.health.gatewayDown ? 'Magpie 网关未响应，显示已保存的读数' : '';
   node.hidden = !value;
-  node.innerHTML = manualRetry ? '<button class="text-button" data-action="reconnect">' + value + '</button>'
-    : value ? '<span aria-hidden="true">!</span> ' + value : '';
+  assign(node, manualRetry ? '<button class="text-button" data-action="reconnect">' + value + '</button>'
+    : value ? '<span aria-hidden="true">!</span> ' + value : '');
 }
 function refreshButton() {
   const node = $('#refresh');
@@ -108,8 +137,8 @@ function refreshButton() {
   const last = info?.lastAttempt ? ' · 上次 ' + clock(info.lastAttempt) : '';
   node.title = cooldown ? '30 秒冷却，' + cooldown + ' 秒后可再刷新' + last : '刷新全部额度（R）' + last;
   node.disabled = refreshPending || info?.running === true || cooldown > 0;
-  node.innerHTML = '<span aria-hidden="true">↻</span><span>' + (refreshPending || info?.running ? '刷新中' :
-    cooldown ? cooldown + 's' : '刷新') + '</span>' + (!node.disabled && info?.lastOkAt ? '<small>' + clock(info.lastOkAt) + '</small>' : '');
+  assign(node, '<span aria-hidden="true">↻</span><span>' + (refreshPending || info?.running ? '刷新中' :
+    cooldown ? cooldown + 's' : '刷新') + '</span>' + (!node.disabled && info?.lastOkAt ? '<small>' + clock(info.lastOkAt) + '</small>' : ''));
 }
 
 function topSpeed() {
@@ -123,10 +152,6 @@ function acceptSpeed(value) {
   snapshot.speed = { ...snapshot.speed, ...total };
   const current = new Map(accounts.map(({ account, ...speed }) => [account, speed]));
   for (const a of snapshot.accounts) if (current.has(a.key)) a.speed = current.get(a.key);
-  for (const node of document.querySelectorAll('[data-row-speed]')) {
-    const speed = current.get(node.closest('[data-account]').dataset.account);
-    if (speed) assign(node, rowSpeed(speed));
-  }
   topSpeed();
 }
 function renderHealth() {
@@ -147,16 +172,17 @@ function renderHealth() {
 
 const markupCache = new WeakMap();
 function assign(node, markup) {
-  if (markupCache.get(node) !== markup) {
-    node.innerHTML = markup;
-    markupCache.set(node, markup);
-  }
+  if (markupCache.get(node) === markup) return;
+  const active = document.activeElement;
+  morph(node, markup);
+  markupCache.set(node, markup);
+  if (active !== document.activeElement && node.contains(active)) active.focus({ preventScroll: true });
 }
 function render(force = false) {
   renderConnection();
   refreshButton();
   if (!snapshot) return;
-  lookup = new Map(snapshot.accounts.filter(a => !a.hidden && !config.hidden.includes(a.key)).map(a => [a.key, a]));
+  lookup = new Map(snapshot.accounts.filter(a => !a.hidden && !config.hidden.includes(a.key)).map(a => [a.key, publicAccount(a, config)]));
   laneIndex = new Map(snapshot.lanes.map(lane => [lane.id, lane]));
 
   const inView = new Set(snapshot.lanes.flatMap(lane => lane.rows.map(row => row.account)));
@@ -169,7 +195,10 @@ function render(force = false) {
   topSpeed();
   const health = snapshot.health;
   renderHealth();
-  $('#privacy').setAttribute('aria-pressed', String(config.privacy === true));
+  const shortToggle = $('#short-toggle');
+  shortToggle.hidden = ![...lookup.values()].some(a => a.windows.some(w => w.period === '5h'));
+  shortToggle.disabled = !snapshot.lanes.some(lane => !lane.collapsed && lane.rows.some(row => row.short && lookup.has(row.account)));
+  shortToggle.title = shortToggle.disabled ? '当前视图没有单独的 5H 赛道' : '显示或隐藏 5 小时额度赛道';
 
   const views = [['auto', '自动'], ['single', '单赛道'], ['lanes', '按周期'], ...config.favoriteLanes.filter(f => f.enabled !== false).map(f => ['fav:' + f.id, f.title])];
   assign($('#filters'), '<div class="segments">' + views.map(([id, name]) =>
@@ -183,34 +212,58 @@ function render(force = false) {
     showCardTip(null);
     force = true;
   }
-  if (!force && (!popup.hidden || lanes.contains(document.activeElement) && !document.activeElement.matches('.identity-button'))) return;
-  const active = document.activeElement?.closest('.identity-button')?.closest('[data-row]')?.dataset.row;
+  if (!force && !popup.hidden) { renderSkipped = true; return; }
+  const active = document.activeElement, activeRow = lanes.contains(active) && active.closest('[data-row]')?.dataset.row;
   const state = { lookup, config, snapshot, now: at, open, offOpen, sort, chartWindows, onlyUrgent, hot };
   assign(lanes, snapshot.lanes.map(lane => laneHTML(lane, state)).join('') ||
     '<p class="empty">' + (health.loading ? '正在读取额度…' : onlyUrgent ? '当前视图没有告急账号' : shown.length ? '当前没有可显示的赛道' : '暂无可见账号') + '</p>');
-  if (active) findRow(active)?.querySelector('.identity-button')?.focus({ preventScroll: true });
+  // 焦点所在的控件没了，就退回同一行的账号按钮。
+  if (activeRow && !active.isConnected) findRow(activeRow)?.querySelector('.identity-button')?.focus({ preventScroll: true });
+  if (popupAnchor) {
+    if (popupAnchor.isConnected) popupAnchor.setAttribute('aria-expanded', 'true');
+    else hidePopup();
+  }
   redraw();
+  // 首屏先按配置摆好，再放开过渡动画。
+  if ('boot' in root.dataset) requestAnimationFrame(() => requestAnimationFrame(() => { delete root.dataset.boot; }));
 }
 
 function redraw() {
-  if (!snapshot || !popup.hidden) return;
+  if (!snapshot) return;
+  if (!popup.hidden) return showLink();
   for (const track of document.querySelectorAll('[data-track]')) {
     const lane = laneIndex.get(track.closest('[data-lane]').dataset.lane);
     if (!lane) continue;
     drawTrack(track, lane, { now: now(), lookup, onlyUrgent, hot });
-    if (pinned?.lane === lane.id) project(track, windowAt(pinned.account, pinned.window), now());
   }
+  showLink();
   if (!cardTip.hidden) showCardTip(document.querySelector('[data-card-tip]:hover'));
 }
-new ResizeObserver(redraw).observe(lanes);
+// 赛道收放只改高度，宽度变了才需要重排标记。
+let lanesWidth;
+new ResizeObserver(() => {
+  if (lanesWidth === lanes.clientWidth) return;
+  lanesWidth = lanes.clientWidth;
+  redraw();
+}).observe(lanes);
 setInterval(refreshButton, 1000);
 setInterval(() => render(), 30000);
 
+// 开关类改动先生效再排队保存；失败时撤掉这次改动，界面回到服务端的值。
 function save(patch) {
+  const change = settings.begin(patch);
+  applyConfig();
+  if ('privacy' in patch) render(true);
   const operation = configWrites.then(async () => {
-    config = { ...config, ...await connection.put('config', patch) };
-    acceptSnapshot(await connection.get('snapshot'));
-    render(true);
+    try {
+      if (change.superseded()) return;
+      settings.receive(await connection.put('config', patch));
+      await connection.get('snapshot').then(acceptSnapshot, () => {});
+    } finally {
+      change.end();
+      applyConfig();
+      render(true);
+    }
   });
   configWrites = operation.catch(() => {});
   return operation.catch(() => toast('保存失败，请重试'));
@@ -231,13 +284,13 @@ async function refresh(account, source) {
   finally { refreshPending = false; refreshButton(); }
 }
 function findRow(key) { return [...lanes.querySelectorAll('[data-row]')].find(el => el.dataset.row === key); }
-function jump(key, preferred, windowId) {
+function jump(key, preferred) {
   hidePopup();
   if (!lookup.has(key)) return;
   const lane = laneIndex.get(preferred);
   if (!lane) return;
   offOpen.add(lane.id);
-  if (windowId) pinned = { lane: lane.id, account: key, window: windowId };
+  pinned = { lane: lane.id, account: key };
   function locate() {
     render(true);
     const target = findRow(lane.id + '|' + key);
@@ -255,7 +308,13 @@ function hidePopup() {
   popupAnchor?.setAttribute('aria-expanded', 'false');
   popupAnchor = undefined;
   popup.hidden = true;
+  popup.replaceChildren();
+  if (!renderSkipped) return;
+  renderSkipped = false;
+  queueMicrotask(() => render());
 }
+// 关闭后不把账号信息留在页面里。
+dialog.addEventListener('close', () => { if (!dialog.open) dialog.replaceChildren(); });
 function showPopup(anchor, caption, content, hovering = false, down = false) {
   hidePopup();
   const rect = anchor.getBoundingClientRect();
@@ -287,8 +346,8 @@ function cluster(anchor, hovering) {
     if (!a || !w) return '';
     const at = now(), cards = cardsFor(a, at);
     return '<button class="member" data-action="jump"' + data('account', member.account) + data('lane-target', lane) +
-      data('projection', member.window) + ' aria-label="' + e([label(a), windowName(w), pct(w.remainingPct), cardSummary(cards, at)].filter(Boolean).join(' · ')) + '">' + mark(a, at, false, cards) + '<span><b>' + accountLabel(a) + '</b><small>' + e(windowName(w)) +
-      '</small></span><strong class="state-' + w.pace.status + '">' + pct(w.remainingPct) + '</strong></button>';
+      ' aria-label="' + e([label(a), windowName(w), bothPct(w.remainingPct), cardSummary(cards, at)].filter(Boolean).join(' · ')) + '">' + mark(a, at, false, cards) + '<span><b>' + accountLabel(a) + '</b><small>' + e(windowName(w)) +
+      '</small></span><strong class="state-' + w.pace.status + '">' + dualPct(w.remainingPct) + '</strong></button>';
   }).join('') + '</div>', hovering, true);
 }
 function stars(anchor, key) {
@@ -344,10 +403,12 @@ document.addEventListener('click', event => {
 
   const favorite = config.favoriteLanes.find(f => 'fav:' + f.id === lane?.id);
   switch (action) {
-    case 'jump': return jump(account, target.dataset.laneTarget || lane?.id, target.dataset.projection);
+    case 'jump': return jump(account, target.dataset.laneTarget || lane?.id);
     case 'cluster': return cluster(target, false);
     case 'urgent': onlyUrgent = !onlyUrgent; render(true); return $('[data-action=urgent]')?.focus();
     case 'view': return void save({ view: target.dataset.value });
+    case 'display': return target.dataset.value === root.dataset.display ? undefined : void save({ display: target.dataset.value });
+    case 'short': return void save({ showShort: root.dataset.short === 'off' });
     case 'privacy': return void save({ privacy: !config.privacy });
     case 'settings': return panels.settings();
     case 'health': return panels.health();
@@ -367,7 +428,7 @@ document.addEventListener('click', event => {
     case 'row': {
       const key = row.dataset.row;
       if (open.has(key)) open.delete(key); else open.add(key);
-      pinned = { lane: lane.id, account, window: row.querySelector('[data-projection]')?.dataset.projection };
+      pinned = { lane: lane.id, account };
       render(true);
       findRow(key)?.querySelector('.identity-button')?.focus({ preventScroll: true });
       return;
@@ -410,16 +471,55 @@ document.addEventListener('keydown', event => {
       event.target.tabIndex = -1;
       next.tabIndex = 0;
       next.focus();
-      projection(next, windowAt(next.dataset.account, next.dataset.projection));
     }
   }
   if (!event.ctrlKey && !event.altKey && !event.metaKey && !dialog.open && !event.target.matches('input, textarea, select, [contenteditable]')) {
     if (event.key.toLowerCase() === 'r') void refresh();
   }
 });
-function projection(marker, value) {
-  const lane = marker.closest('[data-lane]');
-  if (lane) project(lane.querySelector('[data-track]'), value, now(), marker);
+// 双向联动：指到（或键盘聚焦到）标记、明细行、重叠账号任一处，同一赛道卡里对应的几处一起高亮。
+const clusterMembers = node => JSON.parse(node.closest('[data-track]').dataset.clusters)[Number(node.dataset.cluster)]?.map(m => m.account) || [];
+const accountsAt = node => node.matches('.cluster') ? clusterMembers(node) : [node.dataset.account];
+function linkOf(node) {
+  const target = node.closest('[data-track-key], .member, .account-block');
+  if (!target) return popup.contains(node) && popupAnchor?.matches('.cluster') ? linkOf(popupAnchor) : undefined;
+  return { lane: target.dataset.laneTarget || target.closest('[data-lane]').dataset.lane, accounts: accountsAt(target),
+    track: target.closest('[data-track]')?.dataset.trackKind, quiet: Boolean(node.closest('[data-card-tip]')) };
+}
+function hover(next) {
+  clearTimeout(unlinkTimer);
+  if (next) {
+    if (JSON.stringify(next) === JSON.stringify(hoverLink)) return;
+    hoverLink = next;
+    showLink();
+  } else if (hoverLink) {
+    // 标记之间有空隙，稍等再熄灭，快速划过时不闪。
+    unlinkTimer = setTimeout(() => { hoverLink = undefined; showLink(); }, 100);
+  }
+}
+// 节点更新、赛道重画之后都会重新套用，因此状态只看变量，不看页面。
+function showLink() {
+  const link = hoverLink || (document.activeElement === document.body ? undefined : focusLink), linked = new Set();
+  for (const card of lanes.querySelectorAll('[data-lane]')) {
+    const lane = laneIndex.get(card.dataset.lane);
+    if (!lane) continue;
+    const accounts = link?.lane === lane.id ? link.accounts : [];
+    for (const key of accounts) {
+      const row = findRow(lane.id + '|' + key) || lane.rows.some(r => r.account === key) && card.querySelector('.off-toggle');
+      if (row) linked.add(row);
+    }
+    const single = accounts.length === 1 ? accounts[0] : undefined;
+    const shown = single ? link.quiet ? undefined : single : pinned?.lane === lane.id ? pinned.account : undefined;
+    const row = shown && lane.rows.find(r => r.account === shown);
+    for (const track of card.querySelectorAll('[data-track]')) {
+      const markers = [...track.querySelectorAll('[data-track-key]')];
+      if (accounts.length) for (const marker of markers) if (accountsAt(marker).some(key => accounts.includes(key))) linked.add(marker);
+      const anchor = single && link.track === track.dataset.trackKind ? markers.find(m => m.dataset.account === single) : undefined;
+      project(track, row && windowAt(shown, trackWindow(track, row)), now(), anchor);
+    }
+  }
+  for (const node of lanes.querySelectorAll('.linked')) if (!linked.has(node)) node.classList.remove('linked');
+  for (const node of linked) node.classList.add('linked');
 }
 function showCardTip(dot) {
   cardTip.hidden = !dot;
@@ -432,23 +532,33 @@ function showCardTip(dot) {
 document.addEventListener('pointerover', event => {
   const dot = event.target.closest('[data-card-tip]');
   showCardTip(dot);
-  if (dot) { projection(dot, null); return; }
-  const marker = event.target.closest('[data-projection], [data-action=cluster]');
-  if (!marker || marker.contains(event.relatedTarget) && !event.relatedTarget?.closest?.('[data-card-tip]')) return;
-  if (marker.matches('[data-action=cluster]')) {
-    clearTimeout(clusterTimer);
-    clusterTimer = setTimeout(() => { if (marker.isConnected) cluster(marker, true); }, 250);
-    return;
-  }
-  projection(marker, windowAt(marker.dataset.account || marker.closest('[data-account]')?.dataset.account, marker.dataset.projection));
+  // 触屏没有悬停，联动会残留。
+  if (event.pointerType !== 'touch') hover(linkOf(event.target));
+  const marker = event.target.closest('[data-action=cluster]');
+  if (!marker || marker.contains(event.relatedTarget)) return;
+  clearTimeout(clusterTimer);
+  clusterTimer = setTimeout(() => { if (marker.isConnected) cluster(marker, true); }, 250);
+});
+document.addEventListener('pointermove', event => {
+  if (focusLink && !hoverLink && event.pointerType === 'mouse') hover(linkOf(event.target));
 });
 document.addEventListener('pointerout', event => {
   if (event.target.closest('[data-card-tip]')) showCardTip(null);
-  const marker = event.target.closest('[data-projection], [data-action=cluster]');
+  if (!event.relatedTarget) hover();
+  const marker = event.target.closest('[data-action=cluster]');
   if (!marker || marker.contains(event.relatedTarget)) return;
   clearTimeout(clusterTimer);
   if (marker === popupAnchor && popupHover) popupTimer = setTimeout(hidePopup, 220);
-  projection(marker, pinned?.lane === marker.closest('[data-lane]')?.dataset.lane ? windowAt(pinned?.account, pinned?.window) : null);
+});
+document.addEventListener('focusin', event => {
+  focusLink = event.target.matches(':focus-visible') ? linkOf(event.target) : undefined;
+  if (focusLink) hoverLink = undefined;
+  showLink();
+});
+document.addEventListener('focusout', event => {
+  if (event.relatedTarget || !focusLink) return;
+  focusLink = undefined;
+  showLink();
 });
 window.addEventListener('scroll', () => { showCardTip(null); if (!popup.hidden) hidePopup(); }, { passive: true });
 popup.addEventListener('scroll', () => showCardTip(null), { passive: true });

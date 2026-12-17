@@ -1,5 +1,5 @@
 import { periodLength, periodTitle } from './core/periods.mjs';
-import { accountLabel, clock, compact, escape as e, identityOf, logo, spark, units, wall, windowName } from './format.js';
+import { accountLabel, clock, compact, escape as e, identityOf, labelOf, logo, publicAccount, spark, units, wall, windowName } from './format.js';
 
 export const data = (name, value) => ' data-' + name + '="' + e(value) + '"';
 export const button = (action, title, text, extra = '') => '<button type="button" class="control" data-action="' + action + '" title="' + e(title) + '"' + extra + '>' + text + '</button>';
@@ -35,7 +35,7 @@ export function createPanels(dialog, getState, save, toast, closePopup) {
     const { config, snapshot } = getState();
     const record = config.favoriteLanes.find(f => f.id === id);
     if (!record && config.favoriteLanes.length >= 50) return toast('最多可保存 50 个分组');
-    const all = snapshot.accounts.filter(a => !a.hidden);
+    const all = snapshot.accounts.filter(a => !a.hidden).map(a => publicAccount(a, config));
     const periods = [...new Set(['week', ...all.flatMap(a => a.windows.map(w => w.period))])].sort((a, b) => periodLength(a) - periodLength(b));
     if (record && !periods.includes(record.period)) periods.push(record.period);
     const selected = record?.period || 'week';
@@ -53,11 +53,12 @@ export function createPanels(dialog, getState, save, toast, closePopup) {
       target.innerHTML = all.map(a => {
         const accountPeriods = [...new Set(a.windows.map(w => w.period))];
         const eligible = accountPeriods.includes(group);
+        const identity = identityOf(a, config.privacy);
         const sub = !eligible ? accountPeriods.length ? '仅有 ' + accountPeriods.map(periodTitle).join('、') + ' · 周期不匹配' : '暂无额度窗口'
           : a.on === false ? 'Magpie 中已关闭' : '';
         return '<label class="check-row' + (!eligible ? ' disabled' : '') + '"><input type="checkbox" name="member" value="' + e(a.key) +
           '"' + (members.has(a.key) && eligible ? ' checked' : '') + (!eligible ? ' disabled' : '') + '>' + logo(a) +
-          '<span>' + accountLabel(a) + (!config.privacy && identityOf(a) ? '<small>' + e(identityOf(a)) + '</small>' : '') + (sub ? '<small>' + e(sub) + '</small>' : '') + '</span></label>';
+          '<span>' + accountLabel(a) + (identity ? '<small>' + e(identity) + '</small>' : '') + (sub ? '<small>' + e(sub) + '</small>' : '') + '</span></label>';
       }).join('') || '<p class="muted">暂无可选账号，可以先保存空分组。</p>';
     }
     draw();
@@ -112,28 +113,32 @@ export function createPanels(dialog, getState, save, toast, closePopup) {
         (m.agent ? ' <small>（' + e(m.agent) + '）</small>' : '') + '</strong><span>' + units(m.in + m.out) + ' token</span></div>')).join('') + '</div>' : ''));
   }
   function settings() {
-    const { config, snapshot, label } = getState();
+    const { config, snapshot } = getState();
+    const accounts = snapshot.accounts.map(a => publicAccount(a, config));
 
-    modal('偏好设置', '<form id="settings-form"><section class="settings-section"><h3>显示</h3><label class="field">额度显示<select name="display">' +
-      '<option value="remaining">剩余百分比</option><option value="used"' + (config.display === 'used' ? ' selected' : '') + '>已用百分比</option></select></label>' +
+    modal('偏好设置', '<form id="settings-form"><section class="settings-section"><h3>显示</h3>' +
       '<label class="check-row"><input type="checkbox" name="always"' + (config.alwaysSubscript ? ' checked' : '') + '>始终显示账号编号</label></section>' +
       '<section class="settings-section"><h3>告警阈值</h3>' +
       '<label class="field">余量告急阈值（%）<input type="number" name="critical" min="1" max="50" value="' + (config.thresholds?.critical ?? 10) + '"></label>' +
       '<label class="field">偏快阈值（百分点）<input type="number" name="fast" min="1" max="50" value="' + (config.thresholds?.fast ?? 10) + '"></label></section>' +
       '<section class="settings-section"><h3>本机直读</h3>' + directVendors.map(([vendor, name]) => {
-        const matched = snapshot.accounts.find(a => a.directRead?.vendor === vendor);
+        const matched = accounts.find(a => a.directRead?.vendor === vendor);
         return '<label class="check-row"><input type="checkbox" name="direct-' + vendor + '"' + (!(config.directOff || []).includes(vendor) ? ' checked' : '') + '>' +
-          e(name) + (matched ? ' · ' + e(label(matched)) : ' · 暂无匹配账号') + '</label>';
+          e(name) + (matched ? ' · ' + e(labelOf(matched)) : ' · 暂无匹配账号') + '</label>';
       }).join('') +
       '<small class="muted">账号在 Magpie 中关闭或读数超过 10 分钟时，用本机命令行工具的登录直接向厂商只读额度。只匹配邮箱唯一一致的账号，不刷新、不保存令牌。</small></section>' +
-      '<section class="settings-section"><h3>账号</h3><div class="account-settings">' + snapshot.accounts.map(a => '<div class="setting-account"' + data('account', a.key) +
-        data('vendor', a.vendor) + '>' + logo(a) + '<span>' + accountLabel(a) + (!config.privacy && identityOf(a) ? '<small>' + e(identityOf(a)) + '</small>' : '') +
-        '</span><input name="alias" maxlength="48" aria-label="' + e(label(a)) +
+      '<section class="settings-section"><h3>账号</h3><div class="account-settings">' + accounts.map(a => '<div class="setting-account"' + data('account', a.key) +
+        data('vendor', a.vendor) + '>' + logo(a) + '<span>' + accountLabel(a) + (identityOf(a, config.privacy) ? '<small>' + e(identityOf(a, config.privacy)) + '</small>' : '') +
+        '</span><input name="alias" maxlength="400" aria-label="' + e(labelOf(a)) +
         ' 的别名" placeholder="别名" value="' + e(config.privacy ? '' : config.aliases[a.key] || '') + '"' + (config.privacy ? ' disabled' : '') +
-        '><input name="subscript" type="number" min="1" max="1000000" required value="' + a.subscript + '" aria-label="' + e(label(a)) +
+        '><input name="subscript" type="number" min="1" max="1000000" required value="' + a.subscript + '" aria-label="' + e(labelOf(a)) +
         ' 的编号"><label><input name="visible" type="checkbox"' + (!config.hidden.includes(a.key) ? ' checked' : '') + '>显示</label></div>').join('') +
       '</div></section></form>', submit('保存偏好'));
     const form = dialog.querySelector('form');
+    // HTML 的 maxlength 按 UTF-16 计数，单个表情可能占两位。
+    form.addEventListener('input', ({ target }) => {
+      if (target.name === 'alias') target.setCustomValidity([...target.value.trim()].length > 200 ? '别名最多 200 个字' : '');
+    });
     bindSave(form, () => {
       const fields = form.elements;
       const aliases = { ...config.aliases };
@@ -152,7 +157,7 @@ export function createPanels(dialog, getState, save, toast, closePopup) {
       }
       if (Object.values(subscripts).some(bucket => new Set(Object.values(bucket)).size !== Object.keys(bucket).length)) return toast('同一模型商的编号必须唯一');
       dialog.close();
-      void save({ aliases, hidden, subscripts, display: fields.display.value, alwaysSubscript: fields.always.checked, directOff: directVendors.map(([vendor]) => vendor).filter(vendor => !fields['direct-' + vendor].checked),
+      void save({ aliases, hidden, subscripts, alwaysSubscript: fields.always.checked, directOff: directVendors.map(([vendor]) => vendor).filter(vendor => !fields['direct-' + vendor].checked),
         thresholds: { critical: Number(fields.critical.value), fast: Number(fields.fast.value) } });
     });
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { computeSpeed, median, mergeUsage, replySpeed, speedSummary } from '../lib/core/speed.mjs';
-import { quotaLevel, speedText } from '../lib/core/presentation.mjs';
+import { quotaLevel } from '../lib/core/presentation.mjs';
 
 const now = Date.parse('2026-11-28T04:41:00Z');
 const minute = 60000;
@@ -38,23 +38,19 @@ test('账号速度取近 60 分钟最近 20 次合格回复的中位数，同时
   assert.deepEqual([recent.outTps, recent.tpsCount], [100, 20]);
 });
 
-test('无首字时间的回复只给下限 out / ms，与实测分开统计；有实测时优先显示实测', () => {
+test('无首字时间的回复只给下限 out / ms，与实测分开统计', () => {
   const floorOnly = speedOf([raw({ ttft_ms: undefined, ms: 31250 }), raw({ ttft_ms: undefined, ms: 31250 }), raw({ ttft_ms: undefined, out: 80, ms: 1000 })]);
   assert.equal(floorOnly.outTps, undefined);
   assert.equal(Math.round(floorOnly.floorTps), 32);
   assert.equal(floorOnly.floorCount, 2);
-  assert.deepEqual(speedText(floorOnly), { text: '≥32 t/s', kind: 'floor' });
   const mixed = speedOf([raw({ ttft_ms: undefined, ms: 100000 }), raw({ ms: 6000, ttft_ms: 1000 })]);
   assert.deepEqual([mixed.outTps, mixed.floorTps], [200, 10], '下限不混入实测中位数');
-  assert.deepEqual(speedText(mixed), { text: '200 t/s', kind: 'decode' });
 });
 
-test('没有合格回复时速度显示 —，消耗仍按近 5 分钟 in + out 计', () => {
+test('没有合格回复时不给速度，消耗仍按近 5 分钟 in + out 计', () => {
   const speed = speedOf([raw({ out: 20, ms: 900 }), raw({ status: 429 })]);
   assert.deepEqual([speed.outTps, speed.floorTps], [undefined, undefined]);
-  assert.deepEqual(speedText(speed), { text: '—' });
   assert.equal(speed.tpm5, (30 + 1010) / 5);
-  assert.deepEqual(speedText({}), { text: '—' });
   assert.deepEqual(speedSummary([], now), { outTps: undefined, ttftMs: undefined, tpsCount: 0, floorTps: undefined, floorCount: 0 });
 });
 

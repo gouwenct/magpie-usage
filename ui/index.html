@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-display="remaining" data-short="on" data-boot>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>剩余额度</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="rows.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -21,6 +22,11 @@
     <div class="toolbar">
       <div id="filters" class="filtergroup" aria-label="赛道视图"></div>
       <div class="preferences">
+        <div class="switch" role="group" aria-label="额度显示方式">
+          <button type="button" data-action="display" data-value="remaining" aria-pressed="true" title="进度条和百分比显示剩余额度">剩余</button>
+          <button type="button" data-action="display" data-value="used" aria-pressed="false" title="进度条和百分比显示已用额度">已用</button>
+        </div>
+        <button id="short-toggle" class="control quiet" data-action="short" aria-pressed="true" hidden><i aria-hidden="true"></i>5H 赛道</button>
         <button id="privacy" class="control quiet" data-action="privacy" aria-pressed="false">隐私打码</button>
         <button class="control icon-button quiet" data-action="settings" aria-label="偏好设置" title="偏好设置">⚙</button>
       </div>

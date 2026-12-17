@@ -60,7 +60,7 @@ try {
     assert.equal(matches[0].on, raw.on, '开启状态不一致');
     matchedKeys.add(matches[0].key);
     if (raw.user?.includes('@')) assert.ok(/\*{3}[^@\s]*@/.test(matches[0].identityMasked || '') &&
-      matches[0].identityMasked !== raw.user, '邮箱应显示为部分打码形式');
+      matches[0].identityMasked !== raw.user, '邮箱应同时提供隐私打码用的部分打码形式');
     if (!raw.on && matches[0].windows.length) assert.ok(matches[0].freshness.status === 'off' &&
       matches[0].windows.some(w => Number.isFinite(Date.parse(w.readAt))), '已关闭账号应保留旧读数和关闭原因');
   }

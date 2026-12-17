@@ -1,6 +1,6 @@
 import { vendorColor, vendorNames } from './core/vendors.mjs';
 import { time } from './core/periods.mjs';
-import { activeCredits, creditColor, quotaLevel } from './core/presentation.mjs';
+import { activeCredits, creditColor, hideEmails, quotaLevel } from './core/presentation.mjs';
 export { windowName } from './core/presentation.mjs';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -8,7 +8,6 @@ export const pct = n => n == null ? '—' : Math.round(n) + '%';
 export const units = n => n == null ? '—' : new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(n);
 export const compact = n => n >= 1e6 ? Number((n / 1e6).toFixed(1)) + 'm' : n >= 1000 ? Number((n / 1000).toFixed(1)) + 'k' : String(Math.round(n || 0));
 const clockFormatter = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
-const dateFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 export const clock = t => Number.isFinite(time(t)) ? clockFormatter.format(time(t)) : '—';
 export function wall(t, now) {
   const at = time(t);
@@ -17,24 +16,37 @@ export function wall(t, now) {
   if (now != null && at >= now && at - now < 86400000) {
     return '明天 ' + clock(t);
   }
-  return dateFormatter.format(at);
+  return weekday.format(at) + ' ' + clock(t);
 }
+// 2d3h24m：为零的单位省略，不足一分钟按一分钟。
 export function duration(ms) {
   const min = Math.max(0, Math.ceil(ms / 60000));
-  if (min < 60) return min + '分';
-  const hours = Math.floor(min / 60);
-  if (hours < 24) return hours + '时' + (min % 60 ? min % 60 + '分' : '');
-  return Math.floor(hours / 24) + '天' + (hours % 24 ? hours % 24 + '时' : '');
+  const parts = [[Math.floor(min / 1440), 'd'], [Math.floor(min / 60) % 24, 'h'], [min % 60, 'm']];
+  return parts.filter(([n]) => n).map(([n, unit]) => n + unit).join('') || '0m';
 }
-export const vendorLabel = vendor => vendorNames[vendor] || vendor;
+// 估计出来的或较早的时长，满一天后不必精确到分。
+const roughly = ms => duration(ms >= 86400000 ? Math.round(ms / 3600000) * 3600000 : ms);
+// 剩余 / 已用两份内容都写进页面，由 <html data-display> 决定显示哪份，切换时不重绘。
+export const dual = (remaining, used) => '<span class="dual"><span class="when-remaining">' + remaining + '</span><span class="when-used">' + used + '</span></span>';
+// 已用由取整后的剩余反推，两个数相加总是 100。
+const usedPct = left => 100 - Math.round(left) + '%';
+export const dualPct = (left, before = ['', '']) => left == null ? '—' : dual(before[0] + pct(left), before[1] + usedPct(left));
+export const bothPct = left => left == null ? '暂无读数' : '剩余 ' + pct(left) + '，已用 ' + usedPct(left);
+const wholeDollars = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+export const usd = n => !(n > 0) ? '$0' : n < .01 ? '<$0.01' : n < 99.995 ? '$' + n.toFixed(2) : '$' + wholeDollars.format(n);
+export const estimateText = ({ tokens, cost }, unit = ' token') => [tokens == null ? '' : compact(tokens) + unit, cost == null ? '' : usd(cost)].filter(Boolean).join(' · ');
+const vendorLabel = vendor => vendorNames[vendor] || vendor;
 const accountName = a => a.label || a.defaultLabel || vendorLabel(a.vendor);
 export const labelOf = a => accountName(a) + (a.showSubscript ? ' ' + a.subscript : '');
 export const accountLabel = a => escape(accountName(a)) +
   (a.showSubscript ? ' <span class="acct-no" style="' + brand(a) + '">' + a.subscript + '</span>' : '');
-export function identityOf(a) {
-  const value = a.identityMasked;
+export function identityOf(a, privacy) {
+  const value = privacy ? a.identityMasked : a.identity || a.identityMasked;
   return value && !/^\{\{EMAIL_[^}]*\}\}$/.test(value) ? value : '';
 }
+// 打码一开就不显示 Magpie 备注名，不等服务端的新快照；插件别名是用户在这里起的，只遮其中的邮箱。
+export const publicAccount = (a, { privacy, aliases }) => !privacy || !a ? a : { ...a, label: hideEmails(aliases?.[a.key] || a.defaultLabel || vendorLabel(a.vendor)), defaultLabel: hideEmails(a.defaultLabel),
+  pendingReason: a.pendingReason && hideEmails(a.pendingReason), directRead: a.directRead?.error ? { ...a.directRead, error: hideEmails(a.directRead.error) } : a.directRead };
 
 export let logos = {};
 export async function loadLogos() {
@@ -84,7 +96,7 @@ export function spark(values = [], cls = '') {
 export function paceLabel(w, now) {
   const { status, deltaPct, emptyAt } = w.pace;
   if (status === 'exhausted') return ['!', '已用完'];
-  if (status === 'critical') return ['▲', time(emptyAt) > now && time(emptyAt) < time(w.resetsAt) ? '提前 ' + duration(time(w.resetsAt) - time(emptyAt)) + ' 用完' : '余量告急'];
+  if (status === 'critical') return ['▲', time(emptyAt) > now && time(emptyAt) < time(w.resetsAt) ? '提前 ' + roughly(time(w.resetsAt) - time(emptyAt)) + ' 用完' : '余量告急'];
   if (status === 'fast') return ['↗', '偏快 ' + (deltaPct < 0 ? '−' : '+') + Math.round(Math.abs(deltaPct)) + '%'];
   if (status === 'slow') return ['↘', '偏慢 +' + Math.round(deltaPct) + '%'];
   if (status === 'idle') return ['', '未使用'];
@@ -97,5 +109,5 @@ export function paceLabel(w, now) {
 export function readLabel(freshness, now) {
   const at = time(freshness.readAt);
   if (!Number.isFinite(at)) return '—';
-  return ['live', 'fresh', 'clock-skew'].includes(freshness.status) ? clock(freshness.readAt) : duration(now - at) + '前';
+  return ['live', 'fresh', 'clock-skew'].includes(freshness.status) ? clock(freshness.readAt) : roughly(now - at) + '前';
 }
