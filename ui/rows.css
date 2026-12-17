@@ -37,7 +37,9 @@
 .identity-name strong { min-width: 0; font-size: 1rem; line-height: 1.3; }
 .identity-text small { color: var(--muted); line-height: 1.3; }
 .identity-plan, .identity-source { white-space: nowrap; }
-.identity-text .ticket { display: inline-flex; flex-wrap: wrap; gap: 0 3px; color: var(--readable-muted); }
+.identity-text .ticket, .identity-text .term { display: inline-flex; flex-wrap: wrap; gap: 0 3px; color: var(--readable-muted); }
+.identity-text .term-near b { color: var(--text-fast); }
+.identity-text .term-soon b { color: var(--text-danger); }
 
 .windows { display: grid; gap: 9px; min-width: 0; }
 /* 两列额度条同为靛蓝；--quota-short 只给 5H 赛道和 5H 折算用。 */

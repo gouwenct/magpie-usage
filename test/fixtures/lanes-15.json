@@ -312,6 +312,7 @@
         "plan": "plus",
         "id": "demo-3",
         "readAt": "2026-11-28T04:38:07.200Z",
+        "until": "2026-12-15T09:41:00.000Z",
         "windows": [
           {
             "name": "5 hours",
@@ -347,6 +348,7 @@
         "plan": "plus",
         "id": "demo-4",
         "readAt": "2026-11-28T04:37:09.600Z",
+        "until": "2026-11-26T04:41:00.000Z",
         "windows": [
           {
             "name": "5 hours",
@@ -490,6 +492,7 @@
         "id": "demo-8",
         "alias": "CI 机器人",
         "readAt": "2026-11-28T04:33:19.200Z",
+        "until": "2026-12-03T04:41:00.000Z",
         "windows": [
           {
             "name": "5 hours",
@@ -520,6 +523,7 @@
         "user": "{{EMAIL_demo9}}",
         "plan": "team",
         "id": "demo-9",
+        "alias": "21日 备用席位",
         "readAt": "2026-11-28T04:32:21.600Z",
         "windows": [
           {

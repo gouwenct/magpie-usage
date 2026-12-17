@@ -401,6 +401,40 @@ async function checkPrivacy(page, frame, samples) {
   await assertPrivate(frame, false, samples);
 }
 
+// 填写、打码时查看、清除订阅日期。
+async function checkTerm(page, frame, samples) {
+  const ui = root(page);
+  const row = ui.locator('.account-block').filter({ has: ui.locator('.identity-button[aria-label^="GPT Plus 1"]') });
+  const shown = () => row.locator('.term').innerText();
+  const edit = async (date, cycle) => {
+    await row.locator('[data-action=term]').click();
+    await ui.locator('#dialog[open]').waitFor();
+    await ui.locator('#dialog [name=date]').fill(date);
+    if (cycle) await ui.locator('#dialog [name=cycle]').selectOption(cycle);
+    await setting(page, ui.locator('#dialog [data-save]'));
+    assert.equal(await ui.locator('#dialog[open]').count(), 0, '保存后弹窗没有关闭');
+  };
+  const before = await shown();
+  assert.match(before, /^订阅 \d+月\d+日\s*· 剩 1[678] 天$/);
+  assert.match(await ui.locator('.account-block').filter({ has: ui.locator('.identity-button[aria-label^="GPT Plus 2"]') }).locator('.term').innerText(), /^订阅 约/, '过期的日期应按月顺延');
+  await row.locator('.identity-button').click();
+  await edit('2099-12-30', 'year');
+  assert.match(await shown(), /^订阅 2099年12月30日/);
+  await setting(page, ui.locator('#privacy'));
+  await row.locator('[data-action=term]').click();
+  await ui.locator('#dialog[open]').waitFor();
+  assert.equal(await ui.locator('#dialog [name=date]').inputValue(), '2099-12-30');
+  assert.equal(await ui.locator('#dialog [name=cycle]').inputValue(), 'year');
+  await assertPrivate(frame, true, samples);
+  await take(page, 'r10-term-dialog', false);
+  await ui.locator('#dialog [data-action=close-dialog]').first().click();
+  await setting(page, ui.locator('#privacy'));
+  await edit('');
+  assert.equal(await shown(), before, '清空后应恢复自动识别');
+  await checkLayout(frame);
+  await row.locator('.identity-button').click();
+}
+
 async function checkSingle(page) {
   const ui = root(page);
   const track = ui.locator('[data-track-kind=long]');
@@ -529,6 +563,7 @@ try {
               await checkShortTrack(page, frame);
               await checkLinks(page, frame);
               await checkPrivacy(page, frame, samples);
+              await checkTerm(page, frame, samples);
               await checkSingle(page);
             }
             await checkDots(page, frame, theme);

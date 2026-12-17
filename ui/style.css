@@ -229,6 +229,7 @@ dialog > header h2 { font-size: 1.38rem; font-weight: 680; }
 .dialog-body { padding: 14px 17px; overflow: auto; }
 dialog > footer { justify-content: flex-end; background: var(--subtle); border-top: 1px solid var(--line); border-bottom: 0; }
 dialog.drawer { margin: 0 0 0 auto; min-height: 100vh; max-width: min(460px, 96vw); border-radius: 12px 0 0 12px; }
+.term-account { margin-bottom: 12px; font-weight: 600; }
 .field { display: grid; gap: 5px; font-size: .91rem; font-weight: 600; margin-bottom: 12px; }
 input:not([type=checkbox]), .field select { width: 100%; border: 1px solid var(--line); padding: 7px 9px; border-radius: 7px; background: var(--subtle); }
 input[type=checkbox] { accent-color: #3c795d; }

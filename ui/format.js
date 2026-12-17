@@ -2,6 +2,7 @@ import { vendorColor, vendorNames } from './core/vendors.mjs';
 import { time } from './core/periods.mjs';
 import { activeCredits, creditColor, hideEmails, quotaLevel } from './core/presentation.mjs';
 export { windowName } from './core/presentation.mjs';
+export { subscriptionOf, subscriptionText } from './core/subscription.mjs';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const pct = n => n == null ? '—' : Math.round(n) + '%';

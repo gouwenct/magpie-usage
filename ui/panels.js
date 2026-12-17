@@ -1,5 +1,6 @@
 import { periodLength, periodTitle } from './core/periods.mjs';
-import { accountLabel, clock, compact, escape as e, identityOf, labelOf, logo, publicAccount, spark, units, wall, windowName } from './format.js';
+import { cycles, withManual } from './core/subscription.mjs';
+import { accountLabel, clock, compact, escape as e, identityOf, labelOf, logo, publicAccount, spark, subscriptionOf, subscriptionText, units, wall, windowName } from './format.js';
 
 export const data = (name, value) => ' data-' + name + '="' + e(value) + '"';
 export const button = (action, title, text, extra = '') => '<button type="button" class="control" data-action="' + action + '" title="' + e(title) + '"' + extra + '>' + text + '</button>';
@@ -161,9 +162,28 @@ export function createPanels(dialog, getState, save, toast, closePopup) {
         thresholds: { critical: Number(fields.critical.value), fast: Number(fields.fast.value) } });
     });
   }
+  function term(key) {
+    const { config, snapshot } = getState();
+    const account = publicAccount(snapshot.accounts.find(a => a.key === key), config);
+    if (!account) return;
+    const now = Date.parse(snapshot.serverNow) || Date.now();
+    const manual = account.term?.manual, found = subscriptionOf(withManual(account.term), now);
+    const auto = found && subscriptionText(found, now);
+    modal('订阅到期日', '<form id="term-form"><p class="term-account">' + accountLabel(account) + '</p>' +
+      '<label class="field">到期或下次续费的日期<input type="date" name="date" min="2015-01-01" max="2099-12-31" value="' + e(manual?.date || '') + '"></label>' +
+      '<label class="field">到期之后<select name="cycle">' + Object.entries(cycles).map(([value, text]) => '<option value="' + value + '"' +
+        ((manual?.cycle || 'month') === value ? ' selected' : '') + '>' + text + '</option>').join('') + '</select></label>' +
+      '<p class="muted">留空则自动识别。' + (auto ? '目前识别到 ' + e(auto.exact + '（' + auto.basis + '）') : '目前没有识别到日期') + '。</p></form>', submit('保存日期'));
+    const form = dialog.querySelector('form');
+    bindSave(form, () => {
+      const { date, cycle } = form.elements;
+      dialog.close();
+      void save({ renewal: { account: key, date: date.value, cycle: cycle.value } });
+    });
+  }
   function remove(favorite) {
     modal('删除分组', '<p>将删除「' + e(favorite.title) + '」。账号和额度记录会保留。</p>',
       cancel + button('confirm-delete', '确认删除', '删除分组', data('favorite', favorite.id)));
   }
-  return { favorite, health, speed, settings, remove };
+  return { favorite, health, speed, settings, term, remove };
 }

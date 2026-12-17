@@ -411,6 +411,7 @@ document.addEventListener('click', event => {
     case 'short': return void save({ showShort: root.dataset.short === 'off' });
     case 'privacy': return void save({ privacy: !config.privacy });
     case 'settings': return panels.settings();
+    case 'term': return panels.term(account);
     case 'health': return panels.health();
     case 'speed': return panels.speed();
     case 'direct-on':

@@ -1,7 +1,7 @@
 import { tracksHTML } from './track.js';
 import { clamp, DAY, periodTitle, time } from './core/periods.mjs';
 import { compareWindows } from './core/pace.mjs';
-import { accountLabel, bothPct, compact, dual, dualPct, duration, escape as e, clockIcon, estimateText, identityOf, labelOf, cardDate, cardsFor, cardSummary, mark, paceLabel, pct, publicAccount, readLabel, spark, units, wall, windowName } from './format.js';
+import { accountLabel, bothPct, compact, dual, dualPct, duration, escape as e, clockIcon, estimateText, identityOf, labelOf, cardDate, cardsFor, cardSummary, mark, paceLabel, pct, publicAccount, readLabel, spark, subscriptionOf, subscriptionText, units, wall, windowName } from './format.js';
 
 import { accountSource, columnTitles, estimateParts, historicalWindow, isUrgent, offline, older, paceWindow, pairWindows, quotaLabel, showPace, rowWindows, shortLeftText, worstWindow } from './core/presentation.mjs';
 
@@ -80,6 +80,8 @@ function rowHTML(row, a, lane, state) {
   const reference = paceWindow(windows, a);
   const ticket = cards.length ? '<small class="ticket"><span>重置卡 ' + cards.length + '</span>' +
     (cards[0] == null ? '' : '<span>· 最近 ' + duration(cards[0] - now) + '</span>') + '</small>' : '';
+  const sub = subscriptionOf(a.term, now), term = sub && subscriptionText(sub, now);
+  const termHTML = term ? '<small class="term' + (term.level && ' term-' + term.level) + '" title="' + e('订阅到期 ' + term.exact + '\n' + term.basis) + '"><span>订阅 ' + e(term.date) + '</span><span>· <b>' + term.left + '</b></span></small>' : '';
   const identityHTML = '<small class="identity-meta">' + [['plan', plan], ['address', identity === a.label ? '' : identity], ['source', source]]
     .filter(([, text]) => text).map(([kind, text]) => '<span class="identity-' + kind + '">' + e(text) + '</span>').join(' · ') + '</small>';
   const worst = worstWindow(windows, a);
@@ -91,8 +93,8 @@ function rowHTML(row, a, lane, state) {
   const noKeyQuota = a.kind === 'key' && !windows.length;
   return '<div class="account-block' + (offline(a) ? ' account-off' : '') + '" data-row="' + e(key) + '" data-account="' + e(a.key) + '">' +
     '<div class="account">' +
-    '<div class="identity"><button class="identity-button" data-action="row" aria-label="' + e([labelOf(a), plan, identity, source, cardSummary(cards, now)].filter(Boolean).join(' · ')) + '" aria-describedby="' + descriptionId + '" aria-expanded="' + open.has(key) + '">' + mark(a, now, false, cards) +
-    '<span class="identity-text"><span class="identity-name"><strong>' + accountLabel(a) + '</strong>' + ticket + '</span>' + identityHTML + '</span></button>' +
+    '<div class="identity"><button class="identity-button" data-action="row" aria-label="' + e([labelOf(a), plan, identity, source, cardSummary(cards, now), term && '订阅 ' + term.date + ' ' + term.left].filter(Boolean).join(' · ')) + '" aria-describedby="' + descriptionId + '" aria-expanded="' + open.has(key) + '">' + mark(a, now, false, cards) +
+    '<span class="identity-text"><span class="identity-name"><strong>' + accountLabel(a) + '</strong>' + ticket + termHTML + '</span>' + identityHTML + '</span></button>' +
     '<span class="sr-only" id="' + descriptionId + '">' + e(description) + '</span>' +
     '</div><div class="windows">' + (windows.length ? pairWindows(windows).map(pair => pairHTML(pair, a, now, reference)).join('') : '<span class="missing-window">' + (noKeyQuota ? 'Key · 无额度' : '暂无额度窗口') + '</span>') + '</div>' +
     '<div class="row-read fresh-' + fresh.status + '" title="' + e(fresh.reason + sourceAt) + '">' + (noKeyQuota ? '<small>Key · 无额度</small>' :
@@ -210,6 +212,7 @@ function details(a, primary, windows, state) {
   const { now, config } = state;
   const chosen = a.windows.find(w => w.id === state.chartWindows.get(a.key)) || (primary?.trail?.length >= 2 ? primary : a.windows.find(w => w.trail?.length >= 2) || primary);
   const cards = cardsFor(a, now);
+  const sub = subscriptionOf(a.term, now), term = sub && subscriptionText(sub, now);
   return '<section class="details" aria-label="账号详情"><div class="detail-grid"><div><h3>周期内剩余读数</h3>' +
     (a.windows.length > 1 ? '<select data-chart aria-label="历史窗口">' + a.windows.map(w => '<option value="' + e(w.id) + '"' +
       (chosen === w ? ' selected' : '') + '>' + e(shortTitle(w)) + '</option>').join('') + '</select>' : '') + trailGraph(chosen, now) +
@@ -220,10 +223,12 @@ function details(a, primary, windows, state) {
       '<p class="muted">暂无可归属的请求</p>') + '</div><div><h3>节奏</h3><div class="pace-list">' +
     (windows.length ? windows.map(w => paceDetail(a, w, now)).join('') : '<small>暂无额度窗口</small>') +
     (cards.length ? '<p>重置卡 ' + cards.length + ' 张 · 到期 ' + cards.map(at => at == null ? '到期时间未知' : cardDate(at, now)).join('、') + '</p>' : '') +
+    (term ? '<p class="term-detail">订阅到期 ' + e(term.exact) + ' · ' + term.left + '</p><small>' + e(term.basis) + '</small>' : '') +
     (a.on !== true ? '<small>' + (a.on === false ? 'Magpie 中已关闭' : '开关状态未知') + '</small>' : '') +
     (a.pendingReason ? '<small>身份待匹配 · ' + e(a.pendingReason) + '</small>' : '') +
     (!config.privacy && !identityOf(a, config.privacy) && /^\{\{EMAIL_/.test(a.identity || '') ? '<button class="text-button" data-action="settings">未设别名 · 设置别名</button>' : '') +
     '</div><div class="detail-actions"><button class="control" data-action="refresh-account">↻ 刷新额度</button>' +
+    (a.kind === 'key' && !term ? '' : '<button class="control" data-action="term">' + (term ? '修改订阅日期' : '填写订阅日期') + '</button>') +
     (a.directRead?.available ? '<button class="control" data-action="' + (a.directRead.enabled ? 'direct-off' : 'direct-on') + '">' +
       (a.directRead.enabled ? '关闭本机直读' : '开启本机直读') + '</button>' : '') +
     '</div>' + (a.directRead?.error ? '<p class="danger-text">' + e(a.directRead.error) + '</p>' : '') +
