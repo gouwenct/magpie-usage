@@ -113,7 +113,7 @@ async function assertPrivate(frame, hidden, samples) {
       if (hidden && samples?.aliases.some(alias => text.includes(alias))) found.add(place + '有备注名');
     }
     // 账号列只给没起名字的账号显示邮箱，起了名的邮箱在悬停提示和详情里。
-    const shown = [...document.querySelectorAll('.identity-name [data-address]')];
+    const shown = [...document.querySelectorAll('.identity-name[data-address]')];
     if (!shown.length) found.add('没有显示身份');
     if (hidden && !shown.some(node => /\*{3}[^@\s]*@/.test(node.innerText))) found.add('打码身份不可读');
     if (document.querySelector('.identity-meta, .ticket')) found.add('账号列仍有旧的说明行');
@@ -126,7 +126,7 @@ async function assertPrivate(frame, hidden, samples) {
       })) found.add('身份被裁切');
       // 真实数据里可能有上游本来就打了码的账号，逐个核对只用于样例。
       if (samples) {
-        const name = node => node.innerText.replace(/\s*\d+$/, '').trim();
+        const name = node => node.innerText.trim();
         if (shown.some(node => !samples.emails.includes(name(node)) || !node.closest('.identity-button').getAttribute('aria-label').includes(name(node)))) found.add('身份不是完整样例邮箱');
         const buttons = [...document.querySelectorAll('.identity-button')].map(b => b.getAttribute('aria-label'));
         if (buttons.some(label => !samples.emails.some(email => label.includes(email)))) found.add('有账号的提示里没有身份');

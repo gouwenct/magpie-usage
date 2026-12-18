@@ -32,18 +32,42 @@
   text-align: left; padding: 0; min-width: 0; width: 100%; display: flex; align-items: center; gap: 10px;
   border: 0; background: none; border-radius: 4px;
 }
-.identity-text { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; overflow-wrap: anywhere; }
-/* 名字、编号和铭牌按文字排，放不下时铭牌跟着折行，不单独占一行。 */
-.identity-name { min-width: 0; }
-.identity-name strong { min-width: 0; font-size: 1rem; line-height: 1.3; }
+.identity-text { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 3px; }
+.identity-text > * { max-width: 100%; white-space: nowrap; }
+.identity-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.identity-head .acct-no { flex: none; vertical-align: 0; }
+/* 名字太长用省略号，完整名字在悬停提示里。 */
+.identity-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1rem; line-height: 1.3; }
 .identity-text small { color: var(--muted); line-height: 1.3; }
+/* 套餐铭牌：越贵越醒目。 */
 .plan-badge {
-  display: inline-block; vertical-align: .1em; margin-left: 6px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 0 7px; border: 1px solid color-mix(in srgb, var(--quota-long) 32%, var(--line)); border-radius: 999px;
-  background: color-mix(in srgb, var(--quota-long) 8%, var(--card)); color: color-mix(in srgb, var(--quota-long) 72%, var(--fg));
-  font-size: .76rem; font-weight: 600; line-height: 1.5;
+  position: relative; display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 9em; height: 18px; padding: 0 7px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--card); color: var(--muted); font-size: 11.5px; font-weight: 650; letter-spacing: .02em; line-height: 16px;
 }
-.identity-text .term { display: inline-flex; flex-wrap: wrap; gap: 0 3px; color: var(--readable-muted); }
+.plan-key { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+.plan-t1 { color: #3f49b5; background: #eef0fd; border-color: #d3d7f8; }
+.plan-t2 { color: #0b6874; background: linear-gradient(180deg, #ecfafc, #d6f2f6); border-color: #9fd9e2; }
+.plan-t3 { color: #fff; background: linear-gradient(135deg, #5b3df5, #9b4dff); border-color: #6a3df0; box-shadow: 0 1px 3px #6a3df040, inset 0 1px 0 #ffffff38; }
+.plan-t4 {
+  color: #4b3100; border-color: #c48a1c; box-shadow: 0 1px 3px #a8701540, inset 0 1px 0 #ffffffa0;
+  background: linear-gradient(135deg, #f9e39a 0%, #e8b647 42%, #fff1bf 54%, #d9982b 100%);
+}
+.plan-t5 {
+  color: #f6d47c; border-color: #b8923a; box-shadow: 0 1px 4px #0006, inset 0 1px 0 #ffffff26;
+  background: linear-gradient(135deg, #17171a 0%, #3b3324 55%, #17171a 100%);
+}
+.plan-t4::before, .plan-t5::before { content: '✦'; font-size: 9px; }
+:root[data-theme=dark] .plan-t1 { color: #c4cbff; background: #262a48; border-color: #3a4072; }
+:root[data-theme=dark] .plan-t2 { color: #8fe3ec; background: linear-gradient(180deg, #163a42, #122f36); border-color: #275f68; }
+:root[data-theme=dark] .plan-t5 { border-color: #d9b25a; }
+.identity-text .term { display: flex; gap: 3px; min-width: 0; overflow: hidden; color: var(--readable-muted); }
+
+/* 详情里的重置卡清单 */
+.pace-list > .card-list { display: grid; justify-content: stretch; gap: 3px; }
+.card-item { display: flex; align-items: center; gap: 6px; color: var(--readable-muted); font-size: .86rem; white-space: nowrap; }
+.card-item .card-dot { width: 10px; height: 10px; }
+.card-item small { margin-left: auto; color: var(--muted); }
 .identity-text .term-near b { color: var(--text-fast); }
 .identity-text .term-soon b { color: var(--text-danger); }
 
@@ -124,7 +148,9 @@
   .windows, .column-head > div { grid-column: 1 / -1; }
   .windows { grid-row: 2; }
   .column-head > span { display: none; }
-  .identity-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; }
+  .identity-text { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 9px; }
+  .identity-head, .identity-text .term { flex: none; }
+  .identity-text .identity-name { flex: 0 1 auto; min-width: 6em; }
   .row-read { display: flex; gap: 6px; align-items: baseline; font-size: .86rem; }
 }
 @media (max-width: 700px) {

@@ -222,24 +222,29 @@ test('默认显示完整身份；隐私打码开启后任何文字与提示都�
 
 test('账号名末尾的「 · Team」在铭牌已写明时不重复，其它后缀保留', () => {
   const team = { identity: 'demo@example.com · Team', identityMasked: 'd***@example.com · Team', label: 'GPT Team', defaultLabel: 'GPT Team' };
-  assert.equal(identity(render(person([win('week')], { ...team, plan: 'team' }))), 'demo@example.com Team');
-  assert.equal(identity(render(person([win('week')], { ...team, plan: 'plus' }))), 'demo@example.com · Team Plus');
+  assert.equal(identity(render(person([win('week')], { ...team, plan: 'team' }))), 'Team demo@example.com');
+  assert.equal(identity(render(person([win('week')], { ...team, plan: 'plus' }))), 'Plus demo@example.com · Team');
 });
 
 test('账号列只有名字、套餐铭牌和订阅；没起名的用邮箱当名字，邮箱与来源移到详情', () => {
   const row = other => render(person([win('week')], { plan: 'plus', tags: [{ type: 'reset-credit', count: 1, each: [at(200)] }], ...other }));
   const named = row();
-  assert.equal(identity(named), '3日 huanglab Plus');
-  assert.match(identity(row({ term: { until: at(24 * 20) } })), /^3日 huanglab Plus 订阅 \d+月\d+日 · 剩 \d+ 天$/);
+  assert.equal(identity(named), 'Plus 3日 huanglab');
+  assert.match(identity(row({ term: { until: at(24 * 20) } })), /^Plus 3日 huanglab 订阅 \d+月\d+日 · 剩 \d+ 天$/);
   assert.match(named, /class="card-dot dot-/, 'Logo 下的重置卡圆点保留');
   assert.match(named, /aria-label="[^"]*重置卡 1 张/);
   assert.doesNotMatch(named, /class="(?:ticket|identity-meta|identity-source)/);
   const unnamed = row({ label: 'GPT Plus' });
-  assert.match(unnamed, /<strong data-address>huanglab-ai1@example\.com<\/strong><span class="plan-badge" title="plus">Plus<\/span>/);
+  assert.match(unnamed, /<span class="identity-head"><span class="plan-badge plan-t1" title="plus">Plus<\/span><\/span><strong class="identity-name" data-address title="huanglab-ai1@example\.com">huanglab-ai1@example\.com<\/strong>/);
   const masked = render(person([win('week')], { plan: 'plus', label: 'GPT Plus' }), { config: { privacy: true } });
-  assert.match(masked, /<strong data-address>h\*\*\*@example\.com<\/strong>/);
+  assert.match(masked, /<strong class="identity-name" data-address title="h\*\*\*@example\.com">h\*\*\*@example\.com<\/strong>/);
   const key = render(person([win('week')], { kind: 'key', plan: '', label: 'Gemini Key', defaultLabel: 'Gemini Key', identity: 'AQ.A...oA-A' }));
-  assert.match(key, /<strong>Gemini Key<\/strong><\/span>/);
+  assert.match(key, /<span class="plan-badge plan-key" title="Key">Key<\/span><\/span><strong class="identity-name" title="Gemini Key">Gemini Key<\/strong>/);
+  // 有编号时编号在铭牌左边。
+  assert.match(row({ showSubscript: true, subscript: 3 }), /<span class="identity-head"><span class="acct-no"[^>]*>3<\/span><span class="plan-badge plan-t1"/);
+  // 详情逐张列出重置卡的到期时间。
+  const open = render(person([win('week')], { tags: [{ type: 'reset-credit', count: 2, each: [at(30)] }] }), { open: true });
+  assert.match(visible(open), /重置卡 2 张 \d+月\d+日 周. \d\d:\d\d 剩 1d6h 到期时间未知/);
 });
 
 test('偏好设置不再包含额度显示，保存时也不提交 display', () => {

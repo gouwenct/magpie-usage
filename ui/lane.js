@@ -1,9 +1,9 @@
 import { tracksHTML } from './track.js';
 import { clamp, DAY, periodTitle, time } from './core/periods.mjs';
 import { compareWindows } from './core/pace.mjs';
-import { accountLabel, bothPct, compact, dual, dualPct, duration, escape as e, clockIcon, estimateText, identityOf, labelOf, cardDate, cardsFor, cardSummary, mark, paceLabel, pct, publicAccount, readLabel, spark, subscriptionOf, subscriptionText, units, wall, windowName } from './format.js';
+import { accountLabel, bothPct, compact, dual, dualPct, duration, escape as e, clockIcon, estimateText, identityOf, labelOf, cardDate, cardsFor, cardSummary, mark, paceLabel, pct, publicAccount, readLabel, spark, subscriptHTML, subscriptionOf, subscriptionText, units, wall, windowName } from './format.js';
 
-import { accountSource, planBadge, columnTitles, estimateParts, historicalWindow, isUrgent, offline, older, paceWindow, pairWindows, quotaLabel, showPace, rowWindows, shortLeftText, worstWindow } from './core/presentation.mjs';
+import { accountSource, creditColor, planBadge, planTier, columnTitles, estimateParts, historicalWindow, isUrgent, offline, older, paceWindow, pairWindows, quotaLabel, showPace, rowWindows, shortLeftText, worstWindow } from './core/presentation.mjs';
 
 const windowFor = (a, id) => a?.windows.find(w => w.id === id);
 const button = (action, text, title, attrs = '') => '<button type="button" class="control icon-button quiet" data-action="' + action +
@@ -74,7 +74,8 @@ function rowHTML(row, a, lane, state) {
   const key = contextKey(lane.id, a.key);
   const source = accountSource(a);
   // 账号列只留名字、套餐铭牌和订阅日期；邮箱、来源和重置卡在悬停提示与详情里。
-  const { badge, address, named } = identityParts(a, config);
+  const { badge, tier, address, named } = identityParts(a, config);
+  const name = named ? labelOf({ ...a, showSubscript: false }) : address;
   const cards = cardsFor(a, now);
   const reference = paceWindow(windows, a);
   const sub = subscriptionOf(a.term, now), term = sub && subscriptionText(sub, now);
@@ -89,8 +90,10 @@ function rowHTML(row, a, lane, state) {
   return '<div class="account-block' + (offline(a) ? ' account-off' : '') + '" data-row="' + e(key) + '" data-account="' + e(a.key) + '">' +
     '<div class="account">' +
     '<div class="identity"><button class="identity-button" data-action="row" aria-label="' + e([labelOf(a), badge, address, source, cardSummary(cards, now), term && '订阅 ' + term.date + ' ' + term.left].filter(Boolean).join(' · ')) + '" aria-describedby="' + descriptionId + '" aria-expanded="' + open.has(key) + '">' + mark(a, now, false, cards) +
-    '<span class="identity-text"><span class="identity-name"><strong' + (named ? '>' + accountLabel(a) : ' data-address>' + accountLabel(a, address)) + '</strong>' +
-    (badge ? '<span class="plan-badge" title="' + e(a.plan) + '">' + e(badge) + '</span>' : '') + '</span>' + termHTML + '</span></button>' +
+    // 第一行编号与铭牌，第二行名字（过长用省略号），第三行订阅；各行都不折行，几个账号之间左边对齐。
+    '<span class="identity-text">' + (a.showSubscript || badge ? '<span class="identity-head">' + subscriptHTML(a) +
+      (badge ? '<span class="plan-badge plan-' + tier + '" title="' + e(a.plan || badge) + '">' + e(badge) + '</span>' : '') + '</span>' : '') +
+    '<strong class="identity-name"' + (named ? '' : ' data-address') + ' title="' + e(name) + '">' + e(name) + '</strong>' + termHTML + '</span></button>' +
     '<span class="sr-only" id="' + descriptionId + '">' + e(description) + '</span>' +
     '</div><div class="windows">' + (windows.length ? pairWindows(windows).map(pair => pairHTML(pair, a, now, reference)).join('') : '<span class="missing-window">' + (noKeyQuota ? 'Key · 无额度' : '暂无额度窗口') + '</span>') + '</div>' +
     '<div class="row-read fresh-' + fresh.status + '" title="' + e(fresh.reason + sourceAt) + '">' + (noKeyQuota ? '<small>Key · 无额度</small>' :
@@ -103,9 +106,15 @@ function rowHTML(row, a, lane, state) {
 
 // Magpie 给 Team 席位的账号名带「 · Team」，铭牌已经写明时不再重复。没起名字的账号用邮箱当名字；Key 的名字就是来源。
 function identityParts(a, config) {
-  const badge = planBadge(a);
+  const badge = planBadge(a) || (a.kind === 'key' ? 'Key' : '');
   const address = identityOf(a, config.privacy).replace(/ · (\w+)$/, (suffix, word) => badge.toLowerCase().split(' ').includes(word.toLowerCase()) ? '' : suffix);
-  return { badge, address, named: a.kind === 'key' || a.label !== a.defaultLabel || !address };
+  return { badge, tier: planTier(a, badge), address, named: a.kind === 'key' || a.label !== a.defaultLabel || !address };
+}
+// 详情里逐张列出重置卡的到期时间。
+function cardsHTML(cards, now) {
+  if (!cards.length) return '';
+  return '<div class="card-list"><b>重置卡 ' + cards.length + ' 张</b>' + cards.map(at => '<div class="card-item"><i class="card-dot dot-' + creditColor(at, now) + '"></i><span>' +
+    (at == null ? '到期时间未知' : e(cardDate(at, now))) + '</span>' + (at == null ? '' : '<small>剩 ' + duration(at - now) + '</small>') + '</div>').join('') + '</div>';
 }
 
 // 一对窗口占一行：左短右长，重置列与它们同行。缺的一侧留空位，左右两列在赛道内始终对齐。
@@ -225,7 +234,7 @@ function details(a, primary, windows, state) {
       units(m.in) + ' · 输出 ' + units(m.out) + ' · 缓存读 ' + units(m.cacheRead) + ' · 写 ' + units(m.cacheWrite) + ' · ' + compact((m.in + m.out) / 5) + '/分</small></div>').join('') + '</div>' :
       '<p class="muted">暂无可归属的请求</p>') + '</div><div><h3>节奏</h3><div class="pace-list">' +
     (windows.length ? windows.map(w => paceDetail(a, w, now)).join('') : '<small>暂无额度窗口</small>') +
-    (cards.length ? '<p>重置卡 ' + cards.length + ' 张 · 到期 ' + cards.map(at => at == null ? '到期时间未知' : cardDate(at, now)).join('、') + '</p>' : '') +
+    cardsHTML(cards, now) +
     (term ? '<p class="term-detail">订阅到期 ' + e(term.exact) + ' · ' + term.left + '</p><small>' + e(term.basis) + '</small>' : '') +
     '<small class="account-line">' + e(['账号 ' + (a.defaultLabel || a.label), identityParts(a, config).address, accountSource(a)].filter(Boolean).join(' · ')) + '</small>' +
     (a.on !== true ? '<small>' + (a.on === false ? 'Magpie 中已关闭' : '开关状态未知') + '</small>' : '') +

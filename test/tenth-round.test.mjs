@@ -13,7 +13,7 @@ import { createClaudeLocal } from '../lib/sources/claude-local.mjs';
 import { createCodexLocal } from '../lib/sources/codex-local.mjs';
 import { validateQuotaData } from '../lib/sources/quota-data.mjs';
 import { createStore, defaults, validateConfig } from '../lib/store.mjs';
-import { planBadge } from '../lib/core/presentation.mjs';
+import { planBadge, planTier } from '../lib/core/presentation.mjs';
 
 const DAY = 86400000;
 // 按本机时区构造，测试在任何时区结果相同。
@@ -270,6 +270,13 @@ test('套餐铭牌：ChatGPT 按用量倍数写，其它套餐去掉品牌与 pl
   assert.equal(badge('codearts', '体验版'), '体验版');
   assert.equal(badge('openai', ''), '');
   assert.equal(badge('openai', 'plus', { kind: 'key' }), '');
+});
+
+test('铭牌分档：越贵越醒目', () => {
+  const tier = (vendor, plan, kind) => planTier({ vendor, plan, kind });
+  assert.deepEqual(['free', 'go', 'plus', 'team', 'prolite', 'pro', 'promax', 'enterprise'].map(p => tier('openai', p)), ['t0', 't1', 't1', 't2', 't3', 't4', 't5', 't4']);
+  assert.deepEqual(['pro', 'max', 'ultra'].map(p => tier('anthropic', p)), ['t1', 't3', 't4']);
+  assert.deepEqual([tier('codearts', '体验版'), tier('zhipu', 'ZCode Pro'), tier('google', 'pro'), tier('google', 'ultra'), tier('zhipu', 'GLM Max'), tier('openai', 'plus', 'key'), tier('openai', '')], ['t0', 't1', 't1', 't4', 't3', 'key', '']);
 });
 
 test('订阅日期弹窗：带出已填日期与自动识别结果，只提交这一个账号', () => {
