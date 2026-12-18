@@ -1,7 +1,7 @@
 import { get } from 'node:http';
 import plugin from '../index.mjs';
 
-const [directory, port = '3497'] = process.argv.slice(2);
+const [directory, port = '3537'] = process.argv.slice(2);
 if (!directory) throw new Error('用法：smoke-host.mjs <Magpie 数据目录> [端口]');
 process.env.USAGE_LEFT_READ_ONLY = '1';
 const start = performance.now();

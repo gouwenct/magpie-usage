@@ -1,6 +1,6 @@
 {
   "name": "magpie-usage",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "type": "module",
   "main": "./index.mjs",
   "license": "MIT",
@@ -36,12 +36,12 @@
       "icon": "page/icon.svg",
       "keepAlive": true,
       "service": {
-        "port": 3497,
+        "port": 3537,
         "option": "port"
       }
     },
     "options": {
-      "port": 3497
+      "port": 3537
     },
     "permissions": []
   },

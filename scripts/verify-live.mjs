@@ -11,11 +11,11 @@ import { norm, safeText } from '../lib/core/dedupe.mjs';
 
 const [directory] = process.argv.slice(2);
 if (!directory) throw new Error('用法：verify-live.mjs <Magpie 数据目录>');
-const url = 'http://127.0.0.1:3497';
+const url = 'http://127.0.0.1:3537';
 const gateway = createGateway();
 const alreadyRunning = await fetch(url + '/api/ping', { signal: AbortSignal.timeout(600) }).then(() => true).catch(() => false);
-if (alreadyRunning) throw new Error('验证需要空闲的 3497 端口');
-const child = spawn(process.execPath, [fileURLToPath(new URL('../serve.mjs', import.meta.url)), '--port', '3497', '--config', directory, '--read-only'],
+if (alreadyRunning) throw new Error('验证需要空闲的 3537 端口');
+const child = spawn(process.execPath, [fileURLToPath(new URL('../serve.mjs', import.meta.url)), '--port', '3537', '--config', directory, '--read-only'],
   { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
 const exited = once(child, 'exit');
 const start = performance.now();
@@ -24,7 +24,7 @@ const skip = reason => skips.set(reason, (skips.get(reason) || 0) + 1);
 const compareKey = w => norm(w.name) + '|' + norm(w.unit);
 try {
   const [line] = await Promise.race([once(child.stdout, 'data'), exited.then(() => { throw new Error('服务进程提前退出'); })]);
-  assert.match(line.toString(), /127.0.0.1:3497/);
+  assert.match(line.toString(), /127.0.0.1:3537/);
   const boundMs = Math.round(performance.now() - start);
   const page = await new Promise((resolve, reject) => get(url, { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'iframe' } }, res => {
     res.setEncoding('utf8');

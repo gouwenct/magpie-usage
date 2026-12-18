@@ -6,7 +6,7 @@ try {
   const { values } = parseArgs({ options: { port: { type: 'string' }, config: { type: 'string' },
     fixture: { type: 'string' }, 'read-only': { type: 'boolean' }, help: { type: 'boolean' } } });
   if (values.help) {
-    console.log('node serve.mjs [--port 3497] [--config <目录>] [--fixture <JSON 文件>] [--read-only]');
+    console.log('node serve.mjs [--port 3537] [--config <目录>] [--fixture <JSON 文件>] [--read-only]');
   } else {
     const handle = await startServer({ ...values, readOnly: values['read-only'] || process.env.USAGE_LEFT_READ_ONLY === '1',
       stateDir: process.env.USAGE_LEFT_STATE_DIR });

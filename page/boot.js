@@ -4,7 +4,7 @@
   const message = document.querySelector('#message');
   const retry = document.querySelector('#retry');
   const bounded = promise => Promise.race([promise, new Promise(resolve => setTimeout(resolve, 1500))]);
-  let theme, port = 3497;
+  let theme, port = 3537;
   try {
     theme = await bounded(bridge?.ready);
     const options = await bounded(bridge?.options?.get?.());
