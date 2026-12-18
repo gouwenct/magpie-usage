@@ -39,7 +39,7 @@ export const estimateText = ({ tokens, cost }, unit = ' token') => [tokens == nu
 const vendorLabel = vendor => vendorNames[vendor] || vendor;
 const accountName = a => a.label || a.defaultLabel || vendorLabel(a.vendor);
 export const labelOf = a => accountName(a) + (a.showSubscript ? ' ' + a.subscript : '');
-export const accountLabel = a => escape(accountName(a)) +
+export const accountLabel = (a, name = accountName(a)) => escape(name) +
   (a.showSubscript ? ' <span class="acct-no" style="' + brand(a) + '">' + a.subscript + '</span>' : '');
 export function identityOf(a, privacy) {
   const value = privacy ? a.identityMasked : a.identity || a.identityMasked;

@@ -3,7 +3,7 @@ import { clamp, DAY, periodTitle, time } from './core/periods.mjs';
 import { compareWindows } from './core/pace.mjs';
 import { accountLabel, bothPct, compact, dual, dualPct, duration, escape as e, clockIcon, estimateText, identityOf, labelOf, cardDate, cardsFor, cardSummary, mark, paceLabel, pct, publicAccount, readLabel, spark, subscriptionOf, subscriptionText, units, wall, windowName } from './format.js';
 
-import { accountSource, columnTitles, estimateParts, historicalWindow, isUrgent, offline, older, paceWindow, pairWindows, quotaLabel, showPace, rowWindows, shortLeftText, worstWindow } from './core/presentation.mjs';
+import { accountSource, planBadge, columnTitles, estimateParts, historicalWindow, isUrgent, offline, older, paceWindow, pairWindows, quotaLabel, showPace, rowWindows, shortLeftText, worstWindow } from './core/presentation.mjs';
 
 const windowFor = (a, id) => a?.windows.find(w => w.id === id);
 const button = (action, text, title, attrs = '') => '<button type="button" class="control icon-button quiet" data-action="' + action +
@@ -73,17 +73,12 @@ function rowHTML(row, a, lane, state) {
   const fresh = a.freshness;
   const key = contextKey(lane.id, a.key);
   const source = accountSource(a);
-  // Magpie 给 Team 席位的账号名带「 · Team」，套餐已经写在前面时不再重复。
-  const identity = identityOf(a, config.privacy).replace(/ · (\w+)$/, (suffix, name) => (a.defaultLabel || '').toLowerCase().split(' ').includes(name.toLowerCase()) ? '' : suffix);
-  const plan = a.defaultLabel && a.defaultLabel !== a.label ? a.defaultLabel : '';
+  // 账号列只留名字、套餐铭牌和订阅日期；邮箱、来源和重置卡在悬停提示与详情里。
+  const { badge, address, named } = identityParts(a, config);
   const cards = cardsFor(a, now);
   const reference = paceWindow(windows, a);
-  const ticket = cards.length ? '<small class="ticket"><span>重置卡 ' + cards.length + '</span>' +
-    (cards[0] == null ? '' : '<span>· 最近 ' + duration(cards[0] - now) + '</span>') + '</small>' : '';
   const sub = subscriptionOf(a.term, now), term = sub && subscriptionText(sub, now);
   const termHTML = term ? '<small class="term' + (term.level && ' term-' + term.level) + '" title="' + e('订阅到期 ' + term.exact + '\n' + term.basis) + '"><span>订阅 ' + e(term.date) + '</span><span>· <b>' + term.left + '</b></span></small>' : '';
-  const identityHTML = '<small class="identity-meta">' + [['plan', plan], ['address', identity === a.label ? '' : identity], ['source', source]]
-    .filter(([, text]) => text).map(([kind, text]) => '<span class="identity-' + kind + '">' + e(text) + '</span>').join(' · ') + '</small>';
   const worst = worstWindow(windows, a);
   const descriptionId = 'status-' + encodeURIComponent(key);
   const description = worst ? windowName(worst) + ' ' + (worst.remainingPct == null ? '' : bothPct(worst.remainingPct) + ' · ') +
@@ -93,8 +88,9 @@ function rowHTML(row, a, lane, state) {
   const noKeyQuota = a.kind === 'key' && !windows.length;
   return '<div class="account-block' + (offline(a) ? ' account-off' : '') + '" data-row="' + e(key) + '" data-account="' + e(a.key) + '">' +
     '<div class="account">' +
-    '<div class="identity"><button class="identity-button" data-action="row" aria-label="' + e([labelOf(a), plan, identity, source, cardSummary(cards, now), term && '订阅 ' + term.date + ' ' + term.left].filter(Boolean).join(' · ')) + '" aria-describedby="' + descriptionId + '" aria-expanded="' + open.has(key) + '">' + mark(a, now, false, cards) +
-    '<span class="identity-text"><span class="identity-name"><strong>' + accountLabel(a) + '</strong>' + ticket + termHTML + '</span>' + identityHTML + '</span></button>' +
+    '<div class="identity"><button class="identity-button" data-action="row" aria-label="' + e([labelOf(a), badge, address, source, cardSummary(cards, now), term && '订阅 ' + term.date + ' ' + term.left].filter(Boolean).join(' · ')) + '" aria-describedby="' + descriptionId + '" aria-expanded="' + open.has(key) + '">' + mark(a, now, false, cards) +
+    '<span class="identity-text"><span class="identity-name"><strong' + (named ? '>' + accountLabel(a) : ' data-address>' + accountLabel(a, address)) + '</strong>' +
+    (badge ? '<span class="plan-badge" title="' + e(a.plan) + '">' + e(badge) + '</span>' : '') + '</span>' + termHTML + '</span></button>' +
     '<span class="sr-only" id="' + descriptionId + '">' + e(description) + '</span>' +
     '</div><div class="windows">' + (windows.length ? pairWindows(windows).map(pair => pairHTML(pair, a, now, reference)).join('') : '<span class="missing-window">' + (noKeyQuota ? 'Key · 无额度' : '暂无额度窗口') + '</span>') + '</div>' +
     '<div class="row-read fresh-' + fresh.status + '" title="' + e(fresh.reason + sourceAt) + '">' + (noKeyQuota ? '<small>Key · 无额度</small>' :
@@ -103,6 +99,13 @@ function rowHTML(row, a, lane, state) {
     '<div class="row-actions">' + button('star', saved.length ? '★' : '☆',
       saved.length ? '已在「' + saved.map(f => f.title).join('、') + '」' : '管理分组', saved.length ? 'data-saved' : '') + '</div>' +
     '</div>' + (open.has(key) ? details(a, primary, windows, state) : '') + '</div>';
+}
+
+// Magpie 给 Team 席位的账号名带「 · Team」，铭牌已经写明时不再重复。没起名字的账号用邮箱当名字；Key 的名字就是来源。
+function identityParts(a, config) {
+  const badge = planBadge(a);
+  const address = identityOf(a, config.privacy).replace(/ · (\w+)$/, (suffix, word) => badge.toLowerCase().split(' ').includes(word.toLowerCase()) ? '' : suffix);
+  return { badge, address, named: a.kind === 'key' || a.label !== a.defaultLabel || !address };
 }
 
 // 一对窗口占一行：左短右长，重置列与它们同行。缺的一侧留空位，左右两列在赛道内始终对齐。
@@ -224,6 +227,7 @@ function details(a, primary, windows, state) {
     (windows.length ? windows.map(w => paceDetail(a, w, now)).join('') : '<small>暂无额度窗口</small>') +
     (cards.length ? '<p>重置卡 ' + cards.length + ' 张 · 到期 ' + cards.map(at => at == null ? '到期时间未知' : cardDate(at, now)).join('、') + '</p>' : '') +
     (term ? '<p class="term-detail">订阅到期 ' + e(term.exact) + ' · ' + term.left + '</p><small>' + e(term.basis) + '</small>' : '') +
+    '<small class="account-line">' + e(['账号 ' + (a.defaultLabel || a.label), identityParts(a, config).address, accountSource(a)].filter(Boolean).join(' · ')) + '</small>' +
     (a.on !== true ? '<small>' + (a.on === false ? 'Magpie 中已关闭' : '开关状态未知') + '</small>' : '') +
     (a.pendingReason ? '<small>身份待匹配 · ' + e(a.pendingReason) + '</small>' : '') +
     (!config.privacy && !identityOf(a, config.privacy) && /^\{\{EMAIL_/.test(a.identity || '') ? '<button class="text-button" data-action="settings">未设别名 · 设置别名</button>' : '') +

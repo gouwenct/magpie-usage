@@ -39,6 +39,7 @@ function render(account, { config = {}, lane = {}, open = false } = {}) {
     snapshot: { speed: {} }, now, open: new Set(open ? ['single|' + account.key] : []), offOpen: new Set(), sort: new Map(), chartWindows: new Map(), onlyUrgent: false, hot: new Set() });
 }
 const layout = windows => pairWindows(windows).map(({ short, long }) => [short?.id, long?.id]);
+const identity = html => visible(/<span class="identity-text">.*?<\/button>/s.exec(html)[0]).trim();
 const visible = html => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/\s+/g, ' ');
 
 test('同一额度池的 5H 与更长窗口配成一行，只有长窗口时左列留空', () => {
@@ -204,24 +205,41 @@ test('默认显示完整身份；隐私打码开启后任何文字与提示都�
   assert.equal(identityOf(account, false), 'huanglab-ai1@example.com');
   assert.equal(identityOf(account, true), 'h***@example.com');
   for (const privacy of [true, false]) assert.equal(identityOf({ identity: '{{EMAIL_1}}', identityMasked: '{{EMAIL_1}}' }, privacy), '');
-  const open = visible(render(account));
-  assert.match(open, /3日 huanglab GPT Plus · huanglab-ai1@example\.com · 本机/);
+  const open = render(account);
+  assert.match(open, /aria-label="3日 huanglab · huanglab-ai1@example\.com · 本机"/);
+  assert.match(visible(render(account, { open: true })), /账号 GPT Plus · huanglab-ai1@example\.com · 本机/);
   const named = { ...account, label: '备用 huanglab-ai1@example.com', pendingReason: '与 huanglab-ai1@example.com 待匹配' };
   const hidden = render(named, { config: { privacy: true }, open: true });
   assert.doesNotMatch(hidden, /huanglab-ai1@/);
   // 服务端的新快照还没到时，Magpie 备注名也立即不显示；插件别名照常显示，只遮其中的邮箱。
   assert.doesNotMatch(hidden, /备用/);
-  assert.match(visible(hidden), /GPT Plus h\*\*\*@example\.com · 本机/);
+  assert.match(visible(hidden), /h\*\*\*@example\.com 每周.*账号 GPT Plus · h\*\*\*@example\.com · 本机/);
   const aliased = render(named, { config: { privacy: true, aliases: { [named.key]: '主力 huanglab-ai1@example.com' } }, open: true });
   assert.doesNotMatch(aliased, /huanglab-ai1@|备用/);
-  assert.match(visible(aliased), /主力 h\*\*\*@example\.com GPT Plus · h\*\*\*@example\.com · 本机/);
+  assert.match(visible(aliased), /主力 h\*\*\*@example\.com 每周.*账号 GPT Plus · h\*\*\*@example\.com · 本机/);
   assert.equal(publicAccount(named, { privacy: false, aliases: {} }), named);
 });
 
-test('账号名末尾的「 · Team」在套餐名已写明时不重复，其它后缀保留', () => {
-  const team = { identity: 'demo@example.com · Team', identityMasked: 'd***@example.com · Team' };
-  assert.match(visible(render(person([win('week')], { ...team, defaultLabel: 'GPT Team' }))), /GPT Team · demo@example\.com · 本机/);
-  assert.match(visible(render(person([win('week')], { ...team, defaultLabel: 'GPT Plus' }))), /GPT Plus · demo@example\.com · Team · 本机/);
+test('账号名末尾的「 · Team」在铭牌已写明时不重复，其它后缀保留', () => {
+  const team = { identity: 'demo@example.com · Team', identityMasked: 'd***@example.com · Team', label: 'GPT Team', defaultLabel: 'GPT Team' };
+  assert.equal(identity(render(person([win('week')], { ...team, plan: 'team' }))), 'demo@example.com Team');
+  assert.equal(identity(render(person([win('week')], { ...team, plan: 'plus' }))), 'demo@example.com · Team Plus');
+});
+
+test('账号列只有名字、套餐铭牌和订阅；没起名的用邮箱当名字，邮箱与来源移到详情', () => {
+  const row = other => render(person([win('week')], { plan: 'plus', tags: [{ type: 'reset-credit', count: 1, each: [at(200)] }], ...other }));
+  const named = row();
+  assert.equal(identity(named), '3日 huanglab Plus');
+  assert.match(identity(row({ term: { until: at(24 * 20) } })), /^3日 huanglab Plus 订阅 \d+月\d+日 · 剩 \d+ 天$/);
+  assert.match(named, /class="card-dot dot-/, 'Logo 下的重置卡圆点保留');
+  assert.match(named, /aria-label="[^"]*重置卡 1 张/);
+  assert.doesNotMatch(named, /class="(?:ticket|identity-meta|identity-source)/);
+  const unnamed = row({ label: 'GPT Plus' });
+  assert.match(unnamed, /<strong data-address>huanglab-ai1@example\.com<\/strong><span class="plan-badge" title="plus">Plus<\/span>/);
+  const masked = render(person([win('week')], { plan: 'plus', label: 'GPT Plus' }), { config: { privacy: true } });
+  assert.match(masked, /<strong data-address>h\*\*\*@example\.com<\/strong>/);
+  const key = render(person([win('week')], { kind: 'key', plan: '', label: 'Gemini Key', defaultLabel: 'Gemini Key', identity: 'AQ.A...oA-A' }));
+  assert.match(key, /<strong>Gemini Key<\/strong><\/span>/);
 });
 
 test('偏好设置不再包含额度显示，保存时也不提交 display', () => {

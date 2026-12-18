@@ -13,6 +13,7 @@ import { createClaudeLocal } from '../lib/sources/claude-local.mjs';
 import { createCodexLocal } from '../lib/sources/codex-local.mjs';
 import { validateQuotaData } from '../lib/sources/quota-data.mjs';
 import { createStore, defaults, validateConfig } from '../lib/store.mjs';
+import { planBadge } from '../lib/core/presentation.mjs';
 
 const DAY = 86400000;
 // 按本机时区构造，测试在任何时区结果相同。
@@ -253,6 +254,22 @@ test('账号行与详情显示订阅到期；没有日期时只在详情留填�
   assert.doesNotMatch(none, /class="term|订阅到期/);
   assert.match(none, /data-action="term">填写订阅日期/);
   assert.doesNotMatch(render(account({ kind: 'key' })), /data-action="term"/);
+});
+
+test('套餐铭牌：ChatGPT 按用量倍数写，其它套餐去掉品牌与 plan', () => {
+  const badge = (vendor, plan, more) => planBadge({ vendor, plan, ...more });
+  assert.deepEqual(['plus', 'team', 'prolite', 'pro', 'promax', 'self_serve_business_prolite', 'enterprise_cbp_usage_based', 'go', 'free_workspace'].map(p => badge('openai', p)),
+    ['Plus', 'Team', 'Pro 5x', 'Pro 20x', 'Pro 500', 'Business', 'Enterprise', 'Go', 'Free']);
+  assert.deepEqual(['pro', 'max', 'ultra', 'team'].map(p => badge('anthropic', p)), ['Pro', 'Max 5x', 'Ultra', 'Team']);
+  assert.equal(badge('xai', 'pro'), 'Pro');
+  assert.equal(badge('zhipu', 'ZCode Start Plan', { providers: ['zcode'] }), 'Start');
+  assert.equal(badge('zhipu', 'ZCode Pro', { providers: ['remote-magpie/zcode'] }), 'Pro');
+  assert.equal(badge('moonshot', 'Kimi Wallet'), 'Wallet');
+  assert.equal(badge('qwen', 'Qwen Plan'), '');
+  assert.equal(badge('workbuddy', 'Free plan'), 'Free');
+  assert.equal(badge('codearts', '体验版'), '体验版');
+  assert.equal(badge('openai', ''), '');
+  assert.equal(badge('openai', 'plus', { kind: 'key' }), '');
 });
 
 test('订阅日期弹窗：带出已填日期与自动识别结果，只提交这一个账号', () => {

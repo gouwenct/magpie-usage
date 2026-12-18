@@ -112,9 +112,11 @@ async function assertPrivate(frame, hidden, samples) {
       if (hidden && samples?.emails.some(email => text.includes(email))) found.add(place + '有样例邮箱');
       if (hidden && samples?.aliases.some(alias => text.includes(alias))) found.add(place + '有备注名');
     }
-    const shown = [...document.querySelectorAll('.identity-address')];
+    // 账号列只给没起名字的账号显示邮箱，起了名的邮箱在悬停提示和详情里。
+    const shown = [...document.querySelectorAll('.identity-name [data-address]')];
     if (!shown.length) found.add('没有显示身份');
     if (hidden && !shown.some(node => /\*{3}[^@\s]*@/.test(node.innerText))) found.add('打码身份不可读');
+    if (document.querySelector('.identity-meta, .ticket')) found.add('账号列仍有旧的说明行');
     if (!hidden) {
       const { 页面文字: text, 'aria-label': labels } = places;
       if (!full(text) || !full(labels)) found.add('默认状态没有完整邮箱');
@@ -124,10 +126,12 @@ async function assertPrivate(frame, hidden, samples) {
       })) found.add('身份被裁切');
       // 真实数据里可能有上游本来就打了码的账号，逐个核对只用于样例。
       if (samples) {
-        if (shown.some(node => !samples.emails.includes(node.innerText.trim()) || !node.closest('.identity-button').getAttribute('aria-label').includes(node.innerText.trim()))) found.add('身份不是完整样例邮箱');
-        if (shown.length !== document.querySelectorAll('.account').length) found.add('有账号没显示身份');
+        const name = node => node.innerText.replace(/\s*\d+$/, '').trim();
+        if (shown.some(node => !samples.emails.includes(name(node)) || !node.closest('.identity-button').getAttribute('aria-label').includes(name(node)))) found.add('身份不是完整样例邮箱');
+        const buttons = [...document.querySelectorAll('.identity-button')].map(b => b.getAttribute('aria-label'));
+        if (buttons.some(label => !samples.emails.some(email => label.includes(email)))) found.add('有账号的提示里没有身份');
         const every = samples.all ? 'every' : 'some';
-        if (!samples.emails[every](email => text.includes(email))) found.add('缺少样例邮箱');
+        if (!samples.emails[every](email => labels.includes(email))) found.add('缺少样例邮箱');
         if (!samples.aliases[every](alias => text.includes(alias))) found.add('缺少备注名');
       }
     }
@@ -457,7 +461,7 @@ async function checkSingle(page) {
 
 async function checkDots(page, frame, theme) {
   const ui = root(page);
-  const row = ui.locator('.identity-button').filter({ hasText: '重置卡 7' });
+  const row = ui.locator('.identity-button[aria-label*="重置卡 7 张"]');
   const marker = ui.locator('.track-marker').filter({ has: ui.locator('.card-dot:nth-child(7)') });
   for (const el of [row, marker]) {
     assert.match(await el.getAttribute('aria-label'), /重置卡 7 张，最近 .* 到期/);
@@ -534,7 +538,7 @@ async function checkGroups(page, frame, samples) {
   await views.locator('[data-value=auto][aria-pressed=true]').waitFor();
   await setting(page, ui.locator('#privacy'));
   await assertPrivate(frame, true, samples);
-  assert.ok(await ui.locator('.identity-source').count());
+  assert.ok(await ui.locator('.plan-badge').count());
 }
 
 try {
