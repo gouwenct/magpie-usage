@@ -22,15 +22,21 @@
     url.searchParams.set('tokens', btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')));
   }
   url.searchParams.set('visible', bridge?.visible === false ? '0' : '1');
+  // 服务页断线太久时凭这个地址回到本页，重新读取端口。走 magpie.service 时端口由 Magpie 转发，不需要。
+  if (!bridge?.service) url.hash = new URLSearchParams({ home: location.href.split('#')[0] });
+  function down() {
+    message.textContent = '本地服务未运行（127.0.0.1:' + port + '）。端口被占用时可修改插件 port 选项。';
+    retry.hidden = false;
+  }
   function connect() {
     retry.hidden = true;
     message.textContent = '正在连接本地服务…';
-    setTimeout(() => {
-      message.textContent = '本地服务未运行（127.0.0.1:' + port + '）。端口被占用时可修改插件 port 选项。';
-      retry.hidden = false;
-    }, 5000);
+    setTimeout(down, 5000);
     location.replace(url.href);
   }
   retry.addEventListener('click', connect);
-  connect();
+  // 服务页断线后回来、端口又没变，说明服务没起来；直接跳过去只会停在浏览器的报错页。
+  const from = new URLSearchParams(location.hash.slice(1)).get('from');
+  if (!bridge?.service && Number(from) === port) down();
+  else connect();
 })();

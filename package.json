@@ -1,6 +1,6 @@
 {
   "name": "magpie-usage",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "type": "module",
   "main": "./index.mjs",
   "license": "MIT",

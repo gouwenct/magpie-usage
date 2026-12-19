@@ -9,11 +9,20 @@ export function retryURL(href) {
   return url.href;
 }
 
+// 入口页 boot.js 放在地址 # 后面的返回地址。只认本机 Magpie 的插件页，其它一律不跳。
+export function homeURL(href) {
+  try {
+    const url = new URL(new URLSearchParams(new URL(href).hash.slice(1)).get('home'));
+    if (/^(?:https?|wails):$/.test(url.protocol) && ['wails.localhost', 'localhost', '127.0.0.1'].includes(url.hostname) &&
+      url.pathname.startsWith('/_magpie/plugin/')) return url.href;
+  } catch { /* 没有返回地址 */ }
+}
+
 export function connect({ handlers, failed, restarted }) {
   const key = document.querySelector('meta[name=usage-left-key]').content;
   const client = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join('');
   let bootId, stopped = false, visibility = new URLSearchParams(location.search).get('visible') !== '0';
-  let focus = true, lastInput = Date.now(), alive = 0, retry = 0, stream, lastReport = '';
+  let focus = true, lastInput = Date.now(), alive = 0, retry = 0, downSince, stream, lastReport = '';
   function recover() {
     if (stopped) return;
     stopped = true;
@@ -44,7 +53,10 @@ export function connect({ handlers, failed, restarted }) {
       try {
         if (retry && bootId) {
           const ping = await fetch('api/ping', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(4000) });
-          if (ping.ok) observe(await ping.json());
+          const value = ping.ok ? await ping.json() : undefined;
+          // 换端口后，旧端口可能已被别的程序占用。
+          if (value?.service !== 'magpie-usage-left') throw new Error('不是本插件的服务');
+          observe(value);
           if (stopped) return;
         }
         stream = new AbortController();
@@ -71,6 +83,7 @@ export function connect({ handlers, failed, restarted }) {
                 if (!received) {
                   received = true;
                   retry = 0;
+                  downSince = undefined;
                   failed(false);
                   report(true);
                 }
@@ -81,6 +94,13 @@ export function connect({ handlers, failed, restarted }) {
       } catch { /* 断开后退避重连 */ }
       if (stopped) return;
       failed(true);
+      downSince ??= Date.now();
+      // 插件重启只断几秒；断这么久多半是端口换了或服务没起来，回入口页会重新读端口，并让 Magpie 启动服务。
+      const home = retry >= 4 && Date.now() - downSince >= 30000 && homeURL(location.href);
+      if (home) {
+        stopped = true;
+        return location.replace(home.split('#')[0] + '#from=' + location.port);
+      }
       await new Promise(resolve => setTimeout(resolve, [1000, 2000, 4000, 10000][Math.min(retry++, 3)]));
     }
   }
